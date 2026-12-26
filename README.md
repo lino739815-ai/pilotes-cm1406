@@ -31,10 +31,13 @@ fournit plus `x86\InfVerif.dll`), décoration TargetOSVersion sur la section
 modèles (InfVerif erreur 1199, à cause de `DIRID 13`), et `SignMode=Off` en CI
 (aucun certificat).
 
-Le paquet est aussi **signé par un certificat de test jetable** en CI
-(`tools/sign-driver.ps1`), et les scripts PowerShell sont analysés
-syntaxiquement ; le workflow exerce en plus le garde-fou « refuse le disque
-système » de `tools/inject-driver.ps1` sur un vrai volume.
+Le paquet est aussi **signé par un certificat de test jetable** en CI et
+publié dans l'artefact `msdc-arm64-release-signed` (`msdc.sys` signé,
+`msdc.cat` généré par inf2cat puis signé, certificat public) ; les scripts
+PowerShell sont analysés syntaxiquement, un garde-fou vérifie leur encodage,
+aucun ne contient de commande de formatage ou de partitionnement, et le
+garde-fou « refuse le disque système » de `tools/inject-driver.ps1` est exercé
+en CI sur un vrai volume. Le détail est dans `emmc/integration.md` §10.
 
 **Ce qui n'est pas prouvé.** Le pilote **n'a jamais été chargé ni exécuté sur la
 machine**. Il n'a jamais lu un seul registre du contrôleur réel, jamais été

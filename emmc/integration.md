@@ -223,14 +223,31 @@ Rien n'est écrit sur le disque interne de la machine :
 
 Workflow `.github/workflows/emmc-driver-wdk.yml` :
 
-| Étape | Ce qu'elle prouve |
-|---|---|
-| `Build (KMDF, ARM64, Release)` | le code compile et se lie (0 erreur, 0 avertissement en `/W4`) |
-| `Signer avec un certificat de test temporaire` | `tools/sign-driver.ps1` **s'exécute** sans erreur et produit un `.sys` signé, un `.cat` généré puis signé |
-| artefact `msdc-arm64-release-signed` | le paquet signé existe réellement (`.sys`, `.inf`, `.cat`, `.cer` public) |
-| `Analyse syntaxique des scripts` | chaque `.ps1` du dépôt est analysé par le parseur PowerShell, sans erreur |
-| `Aucune commande destructrice dans les scripts` | les scripts ne contiennent aucun appel de formatage ou de partitionnement |
-| `Le garde-fou refuse le disque système` | `tools/inject-driver.ps1` s'arrête bien, avec une erreur, quand on lui donne la lettre du disque système |
+| Étape | Ce qu'elle prouve | Constat |
+|---|---|---|
+| `Build (KMDF, ARM64, Release)` | le code compile et se lie (0 erreur, 0 avertissement en `/W4`) | `msdc.sys` 14 336 octets, KMDF 1.15 |
+| `Sign with a throw-away test certificate` | `tools/sign-driver.ps1` **s'exécute** de bout en bout | code de sortie 0, PowerShell 5.1 (64 bits), cible inf2cat `10_VB_ARM64` |
+| `Check the signed package` | le binaire et le catalogue portent bien une signature | `msdc.sys` 16 240 octets (signature ajoutée), `msdc.cat` 2 417 octets, signataire `CN=CM1406 pilot test signing (do not trust)` |
+| artefact `msdc-arm64-release-signed` | le paquet signé existe réellement (`.sys`, `.inf`, `.cat`, `.cer` public) | 9 461 octets compressés |
+| `Syntax check every PowerShell script` | chaque `.ps1` est analysé par le parseur, sans erreur | `sign-driver.ps1` 1 585 jetons, `inject-driver.ps1` 1 628 jetons |
+| `Encoding guard` | chaque script non-ASCII commence par un BOM UTF-8 | `sign-driver.ps1`, `inject-driver.ps1` : BOM présent |
+| `No destructive storage command in the scripts` | aucun appel de formatage ou de partitionnement dans `tools/*.ps1` | 0 occurrence |
+| `The injector refuses the system drive` | `tools/inject-driver.ps1` s'arrête avec une erreur et un message de refus | refus de `C:` confirmé, code 1 |
+| `The injector rejects a malformed drive letter` | les paramètres sont validés avant toute action | `ZZ` refusé, code 1 |
+
+Deux remarques de terrain, apprises en CI :
+
+- **`Get-AuthenticodeSignature` renvoie `UnknownError`, et c'est normal.** Le
+  certificat est auto-signé et le runner ne lui fait pas confiance. Sur la
+  machine de test, après `sign-driver.ps1 -Trust`, l'état doit devenir `Valid`.
+  Ce qui compte dans la CI, c'est la présence d'un certificat signataire — et un
+  fichier non signé n'en a aucun.
+- **Les scripts doivent rester en UTF-8 avec BOM.** Windows PowerShell 5.1 lit
+  un `.ps1` sans BOM comme de l'ANSI : les accents et les tirets cadratins
+  deviennent des octets invalides et le parseur s'arrête sur une ligne
+  parfaitement correcte. C'est arrivé (run #3 de la CI), et le garde-fou
+  d'encodage désormais en place l'interdit.
 
 Ce que la CI **ne** vérifie pas : le montage DISM réel, l'écriture du BCD, le
-démarrage de la machine, le chargement du pilote, la lecture des registres.
+démarrage de la machine, le chargement du pilote, la lecture des registres,
+le chemin complet de `tools/inject-driver.ps1` au-delà de ses refus.
