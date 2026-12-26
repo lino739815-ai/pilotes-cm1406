@@ -38,7 +38,14 @@
   <PropertyGroup Label="Configuration" Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">
     <TargetVersion>Windows10</TargetVersion>
     <UseDebugLibraries>True</UseDebugLibraries>
-    <DriverTargetPlatform>Windows Driver</DriverTargetPlatform>
+    <!-- Desktop et non "Windows Driver" : un miniport sdport appelle des DDIs
+         du port (sdport.sys!SdPortInitialize) qui ne figurent PAS dans la liste
+         UniversalDDIs pour ARM64. Avec la cible "Windows Driver", ApiValidator
+         arrete le build avec "unsupported API call to sdport.sys!SdPortInitialize".
+         L'exemple officiel sd/miniport/sdhc utilise aussi Desktop. Consequence a
+         dire clairement : un miniport sdport n'est pas un pilote Universel, ce
+         qui compte pour la signature WHQL (voir emmc/sdport-contract.md, 5). -->
+    <DriverTargetPlatform>Desktop</DriverTargetPlatform>
     <DriverType>WDM</DriverType>
     <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
     <ConfigurationType>Driver</ConfigurationType>
