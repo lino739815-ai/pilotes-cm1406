@@ -6,7 +6,7 @@ MediaTek MT8189, eMMC 128 Go, démarrage Depthcharge).
 Le dépôt principal — chaîne de démarrage, chargeur, restauration — vit ailleurs
 (`lino739815-ai/WINDOWS-on-cm1406`). Ici : **uniquement** les pilotes.
 
-## Ce qu'il y a
+##  Ce qu'il y a
 
 | Fichier | Rôle |
 |---|---|
