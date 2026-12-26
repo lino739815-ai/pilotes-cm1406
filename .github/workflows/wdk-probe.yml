@@ -1,0 +1,54 @@
+name: WDK probe (sdport.h)
+
+# The contract of an SD port miniport lives in sdport.h, a WDK header that is
+# not published on the web (verified: absent from GitHub, including the
+# winsdk-10 mirror). This workflow reads it on a runner that has the WDK and
+# publishes a *summary* as an artifact: structure and field names, operation
+# and request types, helper prototypes.
+#
+# The header itself is never committed: the repository keeps only the summary
+# the driver is written from, plus the script that produced it, so anyone can
+# reproduce the reading on a machine with the WDK.
+
+on:
+  push:
+    paths:
+      - 'tools/probe-sdport.ps1'
+      - '.github/workflows/wdk-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: read sdport.h and summarise it
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: WDK include directories
+        shell: pwsh
+        run: |
+          $root = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Include'
+          if (Test-Path -LiteralPath $root) {
+            Write-Host "include root: $root"
+            Get-ChildItem -LiteralPath $root | Select-Object -ExpandProperty Name
+          } else {
+            Write-Host "::warning::no include root at $root"
+          }
+
+      - name: Probe sdport.h
+        shell: pwsh
+        run: ./tools/probe-sdport.ps1 -OutputFile "$env:RUNNER_TEMP/sdport-summary.txt"
+
+      - name: Upload the summary (one day)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdport-summary
+          path: ${{ runner.temp }}/sdport-summary.txt
+          retention-days: 1
+          if-no-files-found: warn
