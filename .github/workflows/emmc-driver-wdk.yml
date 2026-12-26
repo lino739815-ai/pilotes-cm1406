@@ -59,6 +59,11 @@ jobs:
       - name: Build (KMDF, ARM64, Release)
         shell: pwsh
         run: |
+          # The build output is captured so that, if it fails, the actual compiler
+          # and msbuild messages show up as annotations on the pull request
+          # instead of being buried in a log artifact.
+          $log = Join-Path $env:RUNNER_TEMP 'msbuild.log'
+
           # SignMode=Off: there is no certificate in CI, and an unsigned build is
           # enough to know whether the source compiles.
           msbuild emmc\msdc.sln `
@@ -66,8 +71,20 @@ jobs:
             /p:Platform=ARM64 `
             /p:SignMode=Off `
             /m `
-            /v:normal
-          if ($LASTEXITCODE -ne 0) { throw "msbuild failed with exit code $LASTEXITCODE" }
+            /v:normal 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+
+          $interesting = Select-String -Path $log -Pattern 'error|warning' -CaseSensitive:$false
+          foreach ($line in ($interesting | Select-Object -First 40)) {
+            $text = $line.Line.Trim()
+            if ($text -match 'error') { Write-Host "::error::$text" } else { Write-Host "::warning::$text" }
+          }
+
+          if ($code -ne 0) {
+            Write-Host '----- last 120 lines of the build log'
+            Get-Content $log -Tail 120
+            throw "msbuild failed with exit code $code"
+          }
 
       - name: Check that the build produced what we expect
         shell: pwsh
