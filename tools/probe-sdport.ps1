@@ -93,12 +93,21 @@ function Get-TypedefBlocks {
     return $blocks
 }
 
-function Get-BlockName {
+# A typedef block can end with several names, for example
+# "} SDPORT_CAPABILITIES, *PSDPORT_CAPABILITIES;". Returns all of them, without
+# the pointer stars.
+function Get-BlockNames {
     param([string]$Block)
 
-    $match = [regex]::Match($Block, '\}\s*([A-Za-z_][A-Za-z0-9_]*)\s*;\s*$')
-    if ($match.Success) { return $match.Groups[1].Value }
-    return ''
+    $match = [regex]::Match($Block, '\}([^;]*);\s*$')
+    if (-not $match.Success) { return @() }
+
+    $names = @()
+    foreach ($part in ($match.Groups[1].Value -split ',')) {
+        $name = $part.Trim().TrimStart('*').Trim()
+        if ($name) { $names += $name }
+    }
+    return $names
 }
 
 function Get-Lines {
@@ -157,8 +166,14 @@ foreach ($header in $headers) {
     [void]$report.Add("typedef blocks found: $($blocks.Count)")
     [void]$report.Add('')
 
+    [void]$report.Add('### every typedef name in this header')
+    foreach ($block in $blocks) {
+        [void]$report.Add("- $((Get-BlockNames -Block $block) -join ', ')")
+    }
+    [void]$report.Add('')
+
     foreach ($name in $wanted) {
-        $match = $blocks | Where-Object { (Get-BlockName -Block $_) -eq $name } | Select-Object -First 1
+        $match = $blocks | Where-Object { (Get-BlockNames -Block $_) -contains $name } | Select-Object -First 1
         if ($match) {
             [void]$report.Add("### $name")
             [void]$report.Add('```c')
@@ -174,13 +189,9 @@ foreach ($header in $headers) {
 
     [void]$report.Add('### helper prototypes offered by the port')
     [void]$report.Add('```c')
-    foreach ($line in (Get-Lines -Text $text -Pattern '^(NTSTATUS|VOID|ULONG|UCHAR|BOOLEAN)\s*$' -Context 0)) {
-        # keep only prototypes that follow a port helper name on the next line
-        [void]$report.Add($line.Trim())
-    }
     foreach ($name in @('SdPortInitialize', 'SdPortCompleteRequest', 'SdPortReadRegister', 'SdPortWriteRegister', 'SdPortWait')) {
-        $hit = Get-Lines -Text $text -Pattern ("\b" + $name) -Context 1
-        foreach ($chunk in $hit) { [void]$report.Add($chunk) }
+        $hit = Get-Lines -Text $text -Pattern ("\b" + $name) -Context 8
+        foreach ($chunk in $hit) { [void]$report.Add($chunk); [void]$report.Add('---') }
     }
     [void]$report.Add('```')
     [void]$report.Add('')
