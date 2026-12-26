@@ -67,6 +67,17 @@
   </ImportGroup>
 
   <PropertyGroup>
+    <!-- ApiValidator est desactive volontairement, avec sa raison :
+         msdcport.sys appelle sdport.sys!SdPortInitialize, une DDI du port qui
+         n'est pas dans UniversalDDIs\<arch>\UniversalDDIs.xml. Le validateur
+         echoue donc par construction ("unsupported API call to
+         sdport.sys!SdPortInitialize"), quel que soit le contenu du pilote.
+         Ce n'est pas un contournement d'un defaut du code : c'est la preuve
+         qu'un miniport sdport n'est PAS un pilote Universel. Cela compte pour
+         la signature WHQL, voir emmc/sdport-contract.md, section 5.
+         Les autres controles (compilation /W4, garde "aucun acces materiel",
+         infverif) restent actifs. -->
+    <ApiValidator_Enable>false</ApiValidator_Enable>
     <TargetName>msdcport</TargetName>
     <OutDir>$(ProjectDir)build\$(Platform)\$(Configuration)\</OutDir>
     <IntDir>$(ProjectDir)build\obj\$(Platform)\$(Configuration)\</IntDir>
