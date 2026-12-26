@@ -193,15 +193,21 @@ jobs:
             Write-Host ("::notice::{0} - {1} bytes" -f $f, (Get-Item $path).Length)
           }
 
-      - name: Check the INF (informational, does not fail the build yet)
+      - name: Check the INF with infverif (informational, does not fail the build)
         continue-on-error: true
         shell: pwsh
         run: |
+          # Run it on the BUILT package: infverif needs the .sys next to the
+          # .inf. Running it on emmc\msdc.inf fails with "file not found" and
+          # produces a misleading annotation, which is what happened before.
+          # The mandatory InfVerif pass already runs inside msbuild anyway.
           $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
             -Recurse -Filter infverif.exe -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
           if (-not $infverif) { Write-Host "infverif.exe not found"; exit 0 }
-          & $infverif.FullName /w emmc\msdc.inf
+
+          & $infverif.FullName /w emmc\build\ARM64\Release\msdc.inf
+          Write-Host "infverif exit code: $LASTEXITCODE"
 
       - name: Upload the signed package (temporary test certificate)
         uses: actions/upload-artifact@v4
