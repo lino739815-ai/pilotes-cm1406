@@ -45,23 +45,80 @@ jobs:
         shell: pwsh
         run: |
           # The rule of this repository: a skeleton performs no hardware write.
-          # This skeleton goes further: no access at all, not even a read. If
-          # one of these primitives appears in the sources, the build fails.
+          # This skeleton goes further: no access at all, not even a read.
+          #
+          # Comments are stripped before the scan: the source *talks* about the
+          # forbidden primitives (to say it does not use them), and only code
+          # counts. The first run of this workflow failed on its own comments,
+          # which is exactly why this stripping exists.
           $forbidden = @(
             'WRITE_REGISTER_', 'WRITE_PORT_', 'READ_REGISTER_', 'READ_PORT_',
             'MmMapIoSpace', 'MmMapMemoryDma', 'HalTranslateBusAddress'
           )
+
+          function Get-CodeOnly {
+            param([string[]]$Lines)
+
+            $code = @()
+            $inBlock = $false
+            foreach ($line in $Lines) {
+              $clean = ''
+              $i = 0
+              while ($i -lt $line.Length) {
+                if ($inBlock) {
+                  $close = $line.IndexOf('*/', $i)
+                  if ($close -lt 0) { $i = $line.Length; break }
+                  $inBlock = $false
+                  $i = $close + 2
+                }
+                else {
+                  $open = $line.IndexOf('/*', $i)
+                  $slashes = $line.IndexOf('//', $i)
+                  if ($slashes -ge 0 -and ($open -lt 0 -or $slashes -lt $open)) {
+                    $clean += $line.Substring($i, $slashes - $i)
+                    $i = $line.Length
+                    break
+                  }
+                  if ($open -lt 0) {
+                    $clean += $line.Substring($i)
+                    $i = $line.Length
+                    break
+                  }
+                  $clean += $line.Substring($i, $open - $i)
+                  $inBlock = $true
+                  $i = $open + 2
+                }
+              }
+              $code += $clean
+            }
+            return $code
+          }
+
           $hits = 0
           foreach ($file in Get-ChildItem -Path sdport-miniport -Recurse -Include *.c,*.h -File) {
-            foreach ($word in $forbidden) {
-              foreach ($hit in (Select-String -Path $file.FullName -Pattern $word -SimpleMatch)) {
-                $hits++
-                Write-Host ("::error file={0},line={1}::{2} is forbidden in a skeleton" -f $file.Name, $hit.LineNumber, $word)
+            $code = Get-CodeOnly -Lines (Get-Content -LiteralPath $file.FullName)
+            for ($n = 0; $n -lt $code.Count; $n++) {
+              foreach ($word in $forbidden) {
+                if ($code[$n].Contains($word)) {
+                  $hits++
+                  Write-Host ("::error file={0},line={1}::{2} is forbidden in a skeleton" -f $file.Name, ($n + 1), $word)
+                }
               }
             }
           }
-          if ($hits -gt 0) { throw "$hits forbidden hardware access(es) found" }
-          Write-Host "no hardware access primitive in sdport-miniport/"
+          if ($hits -gt 0) { throw "$hits forbidden hardware access(es) found in code" }
+          Write-Host "no hardware access primitive in the code of sdport-miniport/"
+
+          # The same guard must be able to fail: a line that would slip through
+          # is injected into a throw-away copy of the source.
+          $probe = Join-Path $env:RUNNER_TEMP 'guard-probe.c'
+          'VOID f(VOID) { WRITE_REGISTER_ULONG((PULONG)0, 1); }' | Set-Content -LiteralPath $probe
+          $caught = $false
+          foreach ($line in (Get-CodeOnly -Lines (Get-Content -LiteralPath $probe))) {
+            foreach ($word in $forbidden) { if ($line.Contains($word)) { $caught = $true } }
+          }
+          if (-not $caught) { throw "the guard misses a real WRITE_REGISTER_ line: it proves nothing" }
+          Write-Host "guard self-test: a real write is caught, as expected"
 
       - name: Build (WDM, ARM64, Release)
         shell: pwsh
