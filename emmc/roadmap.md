@@ -151,6 +151,13 @@ Question à trancher **avant** d'exposer un disque : quelle pile Windows.
 | Usage typique | contrôleurs SD/eMMC des SoC | UFS, NVMe, RAID |
 | Risque | dépend de la prise en charge eMMC par sdport sous Windows ARM64 | nettement plus de code, plus de surface d'erreur |
 
+Observation externe, à vérifier : les miniports sdport existants appellent des
+fonctions `SdPort*` que l'outil ApiValidator signale comme « non universelles »
+(voir par exemple `ms-iot/rpi-iotcore`, issue #38, 2018). Conséquence
+possible — non vérifiée chez nous : un miniport sdport ne serait pas un
+« Windows Driver » au sens universel, ce qui n'empêche pas de le charger, mais
+change les règles de signature et de publication.
+
 Recommandation **à confirmer dans le WDK installé** (nous n'avons pas encore
 ouvert l'en-tête de l'interface miniport ni vérifié la prise en charge eMMC) :
 `sdport` est la piste naturelle, parce qu'elle évite d'écrire une traduction
