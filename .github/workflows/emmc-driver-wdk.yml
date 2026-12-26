@@ -1,11 +1,14 @@
 name: emmc driver (WDK, ARM64)
 
-# Builds emmc/msdc.vcxproj (KMDF, ARM64) with the Windows Driver Kit.
+# Builds emmc/msdc.vcxproj (KMDF, ARM64) with the Windows Driver Kit, signs the
+# package with a throw-away test certificate, and checks the helper scripts.
 #
 # Evidence policy of this repository: a green run here means "the compiler and
-# the linker accepted it". It does not mean the driver loads, matches the device
-# or reads anything sensible on a CM1406. Those are separate steps, see
-# emmc/roadmap.md.
+# the linker accepted it", "the signing path runs", "the scripts parse" and
+# "the system-drive guard actually refuses". It does not mean the driver loads,
+# matches the device, reads anything sensible, or that the injection scripts
+# ever mounted a real image. Those are separate steps, see emmc/roadmap.md and
+# emmc/integration.md.
 #
 # Note on the runner: the windows-2022 image ships the WDK (Windows Driver Kit)
 # and the Visual Studio WDK extension. That is why no installation step is
@@ -74,8 +77,7 @@ jobs:
           # instead of being buried in a log artifact.
           $log = Join-Path $env:RUNNER_TEMP 'msbuild.log'
 
-          # SignMode=Off: there is no certificate in CI, and an unsigned build is
-          # enough to know whether the source compiles.
+          # SignMode=Off: signing is a separate, explicit step below.
           msbuild emmc\msdc.sln `
             /p:Configuration=Release `
             /p:Platform=ARM64 `
@@ -113,43 +115,46 @@ jobs:
           foreach ($f in @('msdc.sys')) {
             if (-not (Test-Path (Join-Path $out $f))) { throw "$f was not produced" }
           }
-          $logs = Get-ChildItem -Recurse emmc\build -Filter *.log -ErrorAction SilentlyContinue
-          foreach ($l in $logs) {
-            Write-Host "----- $($l.FullName)"
-            Get-Content $l.FullName
-          }
-
-      - name: Check the INF (informational, does not fail the build yet)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
-            -Recurse -Filter infverif.exe -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -match '\\x86\\' } | Select-Object -First 1
-          if (-not $infverif) { Write-Host "infverif.exe not found"; exit 0 }
-          & $infverif.FullName /w emmc\msdc.inf
 
       - name: Sign with a throw-away test certificate
         shell: pwsh
         run: |
           # This step really executes tools/sign-driver.ps1: that is the proof
           # that the signing path works. The certificate is created on the
-          # runner and dies with it; no private key is ever stored in the repo
-          # and none is uploaded.
-          $log = Join-Path $env:RUNNER_TEMP 'sign.log'
-          powershell -NoProfile -ExecutionPolicy Bypass -File tools\sign-driver.ps1 `
-            -PackageDir 'emmc\build\ARM64\Release' *>&1 | Tee-Object -FilePath $log
-          $code = $LASTEXITCODE
+          # runner and dies with it; no private key is stored in the repo and
+          # none is uploaded.
+          #
+          # Start-Process instead of the call operator: an expected non-zero exit
+          # code (and any warning a WDK tool writes to stderr) must not abort the
+          # PowerShell step by itself, we want to inspect the exit code.
+          $stdout = Join-Path $env:RUNNER_TEMP 'sign-out.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'sign-err.txt'
 
-          foreach ($line in (Get-Content $log | Select-String -Pattern '^==|empreinte|cible acceptée|msdc\.(sys|cat) :|certificat public' | Select-Object -First 30)) {
-            Write-Host "::notice::$($line.Line.Trim())"
-          }
+          $arguments = @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', 'tools\sign-driver.ps1',
+            '-PackageDir', 'emmc\build\ARM64\Release'
+          )
+          $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru `
+            -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $code = $process.ExitCode
+
+          $text = @()
+          if (Test-Path $stdout) { $text += Get-Content $stdout }
+          if (Test-Path $stderr) { $text += Get-Content $stderr }
+          $text | ForEach-Object { Write-Host $_ }
 
           if ($code -ne 0) {
-            Write-Host '----- last 60 lines of the signing log'
-            Get-Content $log -Tail 60
+            $joined = ($text | Select-Object -Last 40) -join "`n"
+            $escaped = $joined -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Host "::error::$escaped"
             throw "tools/sign-driver.ps1 failed with exit code $code"
           }
+
+          $highlights = $text | Select-String -Pattern 'empreinte|cible acceptée|^paquet|testsigning' -SimpleMatch:$false
+          $summary = ($highlights | Select-Object -First 5 | ForEach-Object { $_.Line.Trim() }) -join ' | '
+          if ($summary) { Write-Host "::notice::$summary" }
+          Write-Host "::notice::tools/sign-driver.ps1 finished with exit code 0"
 
       - name: Check the signed package
         shell: pwsh
@@ -158,11 +163,24 @@ jobs:
           foreach ($f in @('msdc.sys', 'msdc.inf', 'msdc.cat', 'msdc-testsigning.cer')) {
             $path = Join-Path $out $f
             if (-not (Test-Path $path)) { throw "$f missing from the signed package" }
-            $sig = if ($f -ne 'msdc-testsigning.cer') { Get-AuthenticodeSignature -FilePath $path } else { $null }
-            $state = if ($sig) { $sig.Status } else { 'public certificate only' }
-            Write-Host ("::notice::{0} - {1} bytes - {2}" -f $f, (Get-Item $path).Length, $state)
-            if ($sig -and $null -eq $sig.SignerCertificate) { throw "$f carries no signature" }
+            if ($f -eq 'msdc-testsigning.cer') {
+              Write-Host ("::notice::{0} - {1} bytes - public certificate only" -f $f, (Get-Item $path).Length)
+              continue
+            }
+            $signature = Get-AuthenticodeSignature -FilePath $path
+            Write-Host ("::notice::{0} - {1} bytes - {2}" -f $f, (Get-Item $path).Length, $signature.Status)
+            if ($null -eq $signature.SignerCertificate) { throw "$f carries no signature" }
           }
+
+      - name: Check the INF (informational, does not fail the build yet)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
+            -Recurse -Filter infverif.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          if (-not $infverif) { Write-Host "infverif.exe not found"; exit 0 }
+          & $infverif.FullName /w emmc\msdc.inf
 
       - name: Upload the signed package (temporary test certificate)
         uses: actions/upload-artifact@v4
@@ -242,27 +260,59 @@ jobs:
         shell: pwsh
         run: |
           # A guard that is never exercised is a guard you cannot trust.
+          # Start-Process with redirected files: a non-zero exit code from the
+          # script under test is the expected result here, it must not abort the
+          # step by itself.
           $letter = $env:SystemDrive.Substring(0, 1)
-          Write-Host "system drive is $($letter):"
+          Write-Host "system drive is ${letter}:"
 
-          $log = Join-Path $env:RUNNER_TEMP 'inject-negative.log'
-          $output = & powershell -NoProfile -ExecutionPolicy Bypass -File tools\inject-driver.ps1 `
-            -DriveLetter $letter -DriverDir tools 2>&1 | Tee-Object -FilePath $log
-          $code = $LASTEXITCODE
-          $output | ForEach-Object { Write-Host $_ }
+          $stdout = Join-Path $env:RUNNER_TEMP 'inject-out.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'inject-err.txt'
+          $arguments = @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', 'tools\inject-driver.ps1',
+            '-DriveLetter', $letter,
+            '-DriverDir', 'tools'
+          )
+          $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru `
+            -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $code = $process.ExitCode
 
-          if ($code -eq 0) { throw "inject-driver.ps1 accepted the system drive ($letter:) - the guard is broken" }
+          $text = @()
+          if (Test-Path $stdout) { $text += Get-Content $stdout }
+          if (Test-Path $stderr) { $text += Get-Content $stderr }
+          $text | ForEach-Object { Write-Host $_ }
 
-          $text = ($output | Out-String)
-          if ($text -notmatch 'refus') { throw "inject-driver.ps1 failed, but not with the expected refusal message" }
-          Write-Host "::notice::inject-driver.ps1 refused the system drive $($letter): (exit code $code)"
+          $joined = ($text | Out-String)
+          if ($code -eq 0) {
+            $escaped = $joined -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Host "::error::$escaped"
+            throw "inject-driver.ps1 accepted the system drive (${letter}:) - the guard is broken"
+          }
+          if ($joined -notmatch 'refus') {
+            $escaped = $joined -replace '%', '%25' -replace "`r", '%0D' -replace "`n", '%0A'
+            Write-Host "::error::$escaped"
+            throw "inject-driver.ps1 failed, but not with the expected refusal message"
+          }
+          Write-Host "::notice::inject-driver.ps1 refused the system drive ${letter}: (exit code $code)"
 
       - name: The injector rejects a malformed drive letter
         shell: pwsh
         run: |
-          $output = & powershell -NoProfile -ExecutionPolicy Bypass -File tools\inject-driver.ps1 `
-            -DriveLetter 'ZZ' -DriverDir tools 2>&1
-          $code = $LASTEXITCODE
-          $output | ForEach-Object { Write-Host $_ }
+          $stdout = Join-Path $env:RUNNER_TEMP 'inject-bad-out.txt'
+          $stderr = Join-Path $env:RUNNER_TEMP 'inject-bad-err.txt'
+          $arguments = @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', 'tools\inject-driver.ps1',
+            '-DriveLetter', 'ZZ',
+            '-DriverDir', 'tools'
+          )
+          $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru `
+            -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          $code = $process.ExitCode
+
+          if (Test-Path $stdout) { Get-Content $stdout | ForEach-Object { Write-Host $_ } }
+          if (Test-Path $stderr) { Get-Content $stderr | ForEach-Object { Write-Host $_ } }
+
           if ($code -eq 0) { throw "inject-driver.ps1 accepted the invalid drive letter 'ZZ'" }
           Write-Host "::notice::invalid drive letter rejected (exit code $code)"
