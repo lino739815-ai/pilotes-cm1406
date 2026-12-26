@@ -40,7 +40,9 @@
 
 .PARAMETER OsTargets
     Cibles passées à inf2cat. Le script essaie chaque valeur dans l'ordre et
-    s'arrête à la première acceptée par l'inf2cat installé.
+    s'arrête à la première acceptée par l'inf2cat installé. Format imposé par
+    l'outil : <OS>_<release>_<arch>, architecture en dernier — par exemple
+    "10_VB_ARM64". « inf2cat /? » sur la machine donne la liste exacte.
 
 .PARAMETER Trust
     Ajoute le certificat public à LocalMachine\Root et
@@ -63,7 +65,11 @@ param(
     [string]   $CertSubject = 'CN=CM1406 pilot test signing (do not trust)',
     [string]   $PfxPath = '',
     [securestring] $PfxPassword,
-    [string[]] $OsTargets = @('10_ARM64_24H2', '10_ARM64_23H2', '10_ARM64_22H2', '10_ARM64_21H1', '10_ARM64_20H1', '10_ARM64_19H1', '10_ARM64'),
+    # inf2cat n'accepte que des jetons de la forme <OS>_<release>_<arch>, avec
+    # l'architecture EN DERNIER : "10_VB_ARM64", pas "10_ARM64_24H2". Liste
+    # relevée dans la sortie de « inf2cat /? » du WDK 10.0.26100 (sonde CI,
+    # run 51982433947), du plus récent au plus ancien.
+    [string[]] $OsTargets = @('10_VB_ARM64', '10_RS5_ARM64', '10_RS4_ARM64', '10_RS3_ARM64', '10_GE_ARM64', '10_CO_ARM64', '10_NI_ARM64', '10_19H1_ARM64'),
     [switch]   $Trust,
     [string]   $TimeStampUrl = ''
 )
@@ -298,6 +304,8 @@ foreach ($os in $OsTargets) {
 
 if (-not $catOk) {
     $lastOutput | ForEach-Object { Write-Host $_ }
+    Write-Host 'cibles essayées : ' + ($OsTargets -join ', ')
+    Write-Host 'la liste acceptée par cet inf2cat est dans la sortie de : inf2cat /?'
     throw 'inf2cat a échoué pour toutes les cibles OS essayées.'
 }
 

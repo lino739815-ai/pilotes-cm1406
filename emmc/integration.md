@@ -103,7 +103,7 @@ Options utiles :
 | `-PackageDir <dossier>` | paquet à signer (utile pour un artefact téléchargé depuis la CI) |
 | `-Trust` | ajoute le certificat à `LocalMachine\Root` et `LocalMachine\TrustedPublisher` — **nécessaire sur la machine de test** |
 | `-PfxPath <fichier>` / `-PfxPassword` | réutiliser un certificat existant, **hors du dépôt** (le script refuse un chemin dans le dépôt) |
-| `-OsTargets 10_ARM64_24H2` | forcer une cible inf2cat précise |
+| `-OsTargets 10_VB_ARM64` | forcer une cible inf2cat précise (format `<OS>_<release>_<arch>`, architecture en dernier ; `inf2cat /?` donne la liste) |
 
 Garanties :
 
