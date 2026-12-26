@@ -201,13 +201,14 @@ Ce qui reste **à vérifier**, et ce n'est plus bloquant :
    Sur une machine où le « top » est déjà programmé par coreboot, écrire
    `PAD_TUNE0` pourrait n'avoir aucun effet. À vérifier sur le silicium, pas
    dans le code.
-2. **Le droit de mapper une seconde plage depuis un miniport.** Utile seulement
-   si (1) montre que le « top » gagne. Piste à explorer, sans preuve à ce
-   jour : le commentaire de `GetSlotCapabilities` dans l'exemple
-   (`sdhc.c:196`) dit littéralement « *Override for miniport to provide host
-   register mapping information if the memory range provided by the underlying
-   bus isn't sufficient* » — ce qui suggère que `SDPORT_CAPABILITIES` porte un
-   mécanisme de mapping. **À vérifier** dans `sdport.h`.
+2. ~~Le droit de mapper une seconde plage depuis un miniport.~~ **Clos le
+   2026-12-26** : `sdport.h` a été lu dans la CI (WDK 10.0.26100.0, voir
+   [`sdport-contract.md`](sdport-contract.md)). `Initialize` reçoit une fenêtre
+   **déjà mappée** (`VirtualBase`, `Length`) et une adresse physique ; ni
+   `SDPORT_CAPABILITIES` ni `SDPORT_PORT_CONFIG_INFO` ne portent de seconde
+   plage ni de mécanisme de mapping. Le commentaire de `GetSlotCapabilities`
+   dans l'exemple du WDK est donc trompeur : l'en-tête publié ne contient rien
+   de tel.
 
 ### 4.3 Le PIO — levée : U-Boot le fait, et le port est documenté
 

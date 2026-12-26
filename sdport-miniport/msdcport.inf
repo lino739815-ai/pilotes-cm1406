@@ -1,0 +1,67 @@
+; msdcport.inf - squelette d'un miniport sdport pour le MSDC du MT8189.
+;
+; A LIRE AVANT TOUTE INSTALLATION
+;
+; * Ce pilote ne pilote RIEN. Il charge, il repond au port, il n'ecrit dans
+;   aucun registre et n'envoie aucune commande a la carte. Le peripherique ne
+;   fonctionnera pas avec lui (voir ../emmc/sdport-contract.md).
+; * L'identifiant materiel ACPI\MTKMSDC0 est un identifiant DE TRAVAIL : le
+;   _HID reel du noeud eMMC du CM1406 n'a jamais ete lu. Tant qu'il ne l'est
+;   pas, Windows ne fera probablement jamais correspondre ce paquet.
+;   "A verifier" figure aussi dans cet etat dans ../STATUS.md.
+; * StartType = 3 (demande) et non 0 (demarrage) : un pilote de disque de
+;   demarrage doit etre boot-start, mais un squelette qui ne lit pas la carte
+;   ne doit surtout pas etre charge avant le disque de demarrage.
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = SDHost
+ClassGuid   = {a0a588a4-c46f-4b37-b7ea-c82fe89870c6}
+Provider    = %Provider%
+CatalogFile = msdcport.cat
+DriverVer   = 12/26/2026,0.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[SourceDisksNames]
+1 = %Disk%
+
+[SourceDisksFiles]
+msdcport.sys = 1
+
+[Manufacturer]
+%Provider% = Models,NTARM64
+
+; Identifiant de travail : voir l'en-tete de ce fichier.
+[Models.NTARM64]
+%DeviceDesc% = MsdcPort, ACPI\MTKMSDC0
+
+[MsdcPort.NT]
+CopyFiles = MsdcPort.CopyFiles
+AddReg    = MsdcPort.Reg
+
+[MsdcPort.CopyFiles]
+msdcport.sys
+
+[MsdcPort.Reg]
+HKR,,Driver,,%DriverFile%
+
+[MsdcPort.NT.Services]
+AddService = msdcport, 0x00000002, MsdcPort.Service
+
+[MsdcPort.Service]
+DisplayName    = %ServiceDesc%
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 1
+ServiceBinary  = %12%\msdcport.sys
+LoadOrderGroup = System Bus Extender
+
+[Strings]
+Provider     = "CM1406 Windows"
+Disk         = "MSDC sdport miniport (skeleton)"
+DriverFile   = "msdcport.sys"
+DeviceDesc   = "MT8189 eMMC controller (sdport miniport, skeleton, does nothing)"
+ServiceDesc  = "MT8189 MSDC sdport miniport skeleton"

@@ -19,7 +19,7 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 
 | # | Bloc | Documenté | Code | Compilé en CI | Testé sur le Chromebook | Ce qui bloque en premier |
 |---|---|---|---|---|---|---|
-| 1 | eMMC (MSDC) | oui — `emmc/docs.md` + `drivers/emmc/docs.md` + **cadre de bus `sdport` tranché** dans `emmc/bus-driver-choice.md` ; **PIO documenté** (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`), seconde fenêtre de registres facultative | diagnostic lecture seule, `emmc/msdc.c` ; miniport `sdport` décidé, pas écrit | **oui** (run 51983456919) | non | la description ACPI ; puis les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
+| 1 | eMMC (MSDC) | oui — `emmc/docs.md`, `drivers/emmc/docs.md`, **cadre `sdport`** (`emmc/bus-driver-choice.md`) et **contrat lu dans le WDK** (`emmc/sdport-contract.md`) | diagnostic KMDF lecture seule (`emmc/msdc.c`) **et** squelette de miniport `sdport` (`sdport-miniport/`) : compile, **ne lit ni n'écrit aucun registre**, ne fait donc rien | **oui** (diagnostic) et **oui** (squelette, workflow `sdport miniport skeleton`) | non | la description ACPI ; puis le PIO réel, le DMA, et les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
 | 2 | USB, PHY, USB-C | oui — `drivers/usb/docs.md` | aucun | — | non | contrôleur Type-C non documenté (ni adresse ni IRQ) |
 | 3 | Horloges et alimentations | oui — `drivers/clocks-power/docs.md` | aucun (et aucun n'est utile) | — | non | rôle du firmware, pas d'un pilote Windows |
 | 4 | GPIO et broches | oui — `drivers/gpio/docs.md` | aucun | — | non | offsets de registre par fonction inconnus |
@@ -37,7 +37,9 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 ## Bilan chiffré, sans arrondi flatteur
 
 - **14 / 14** blocs documentés.
-- **1 / 14** avec du code compilé en CI (l'eMMC, en lecture seule).
+- **1 / 14** avec du code compilé en CI : l'eMMC, en deux morceaux — un
+  diagnostic KMDF en lecture seule, et un **squelette** de miniport `sdport`
+  qui ne fait rien (aucun accès registre, ni lecture ni écriture).
 - **0 / 14** testés sur le Chromebook.
 - **0** pilote capable de faire démarrer Windows sur cette machine.
 
@@ -80,7 +82,9 @@ première version de ce tableau se trompait en mettant le Wi-Fi avant l'USB.
    (compilation, signature, CI). Les deux réserves de la première analyse sont
    levées — le PIO est documenté (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`) et la
    seconde fenêtre de registres est facultative (`PAD_TUNE0 0xf0` fait le même
-   travail). Premier jalon : **PIO en lecture**, puis le DMA.
+   travail) et le contrat `sdport` est lu dans le WDK. Un squelette de miniport
+   existe donc déjà : il compile, il ne touche à rien. Premier jalon de code
+   réel : **PIO en lecture** (capacités + `IssueRequest`), puis le DMA.
 2. **bloc 7 (EC)**, puis **bloc 8 (écran)** et **bloc 9 (audio)** : ce sont les
    blocs dont on connaît le plus de choses utiles (`mt8189-reg.h` pour l'audio,
    le protocole ChromeOS EC pour la batterie).
