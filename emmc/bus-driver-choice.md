@@ -71,7 +71,7 @@ C'est ce qui rend un contrôleur non SDHCI possible.
 | 1 | `GetSlotCount` (`:105`) | nombre de slots (1 ici) | `msdc_probe` (un `mmc_host` par contrôleur) | oui, trivial |
 | 2 | `GetSlotCapabilities` (`:187`) | remplit `SDPORT_CAPABILITIES` | `mmc->caps`/`caps2`, `mmc->f_min/f_max` | oui, mais voir § 3.3 |
 | 3 | `Initialize` (`:222`) | reçoit `PhysicalBase`, `VirtualBase`, `Length`, `CrashdumpMode` | `msdc_init_hw` (`:1923`) | **partiel** : une seule fenêtre de registres (§ 4.2) |
-| 4 | `IssueBusOperation` (`:459`) | 11 opérations de bus (tableau § 3.2) | `msdc_ops_set_ios` (`:2190`), `msdc_set_mclk` (`:1058`), `msdc_set_buswidth` (`:1689`), `msdc_ops_switch_volt` (`:1712`) | **partiel** : 3 opérations sans équivalent MSDC |
+| 4 | `IssueBusOperation` (`:459`) | 11 opérations de bus (tableau § 3.2) | `msdc_ops_set_ios` (`:2190`), `msdc_set_mclk` (`:1058`), `msdc_set_buswidth` (`:1689`), `msdc_ops_switch_volt` (`:1712`) | **partiel** : 2 opérations sans équivalent MSDC (§ 3.2) |
 | 5 | `GetCardDetectState` (`:565`) | carte présente ? | `msdc_get_cd` (`:2766`) | oui : renvoyer toujours vrai (eMMC soudée) |
 | 6 | `GetWriteProtectState` (`:596`) | protégée en écriture ? | pas d'équivalent (pas de broche WP sur eMMC) | oui : toujours faux |
 | 7 | `Interrupt` (`:627`) | ISR au DIRQL : remplit `Events`, `Errors`, `CardChange`, `SdioInterrupt`, `Tuning` ; renvoie « traité ? » | `msdc_irq` (`:1860`), `msdc_cmdq_irq` (`:1831`) | oui, mais **traduction** du statut MSDC → bits d'événements à définir |
