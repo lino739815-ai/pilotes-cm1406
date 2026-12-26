@@ -166,11 +166,15 @@ function Get-TestCertificate {
         return Import-PfxCertificate -FilePath $full -CertStoreLocation 'Cert:\CurrentUser\My' -Password $password
     }
 
-    $existing = Get-ChildItem -Path 'Cert:\CurrentUser\My' -CodeSigningCert -ErrorAction SilentlyContinue |
+    # Pas de paramètre dynamique -CodeSigningCert ici : il n'existe que si le
+    # fournisseur de certificats est chargé, et son absence produit une erreur
+    # de liaison de paramètre peu claire. On filtre sur l'usage étendu.
+    $existing = Get-ChildItem -Path 'Cert:\CurrentUser\My' -ErrorAction SilentlyContinue |
         Where-Object {
             $_.Subject -eq $Subject -and
             $_.HasPrivateKey -and
-            $_.NotAfter -gt (Get-Date).AddDays(7)
+            $_.NotAfter -gt (Get-Date).AddDays(7) -and
+            @($_.EnhancedKeyUsageList | Where-Object { $_.FriendlyName -match 'Code Signing' }).Count -gt 0
         } |
         Sort-Object -Property NotAfter -Descending |
         Select-Object -First 1
@@ -215,6 +219,18 @@ if ((Get-Item $sysPath).Length -lt 4096) {
     throw "msdc.sys ne fait que $((Get-Item $sysPath).Length) octets : ce n'est pas un binaire valide, le build a échoué."
 }
 
+# Le fournisseur de certificats (lecture de Cert:) vient du module
+# Microsoft.PowerShell.Security. Selon la façon dont le script est lancé (par
+# exemple depuis une session PowerShell 7 qui transmet son PSModulePath), il
+# peut manquer : on le charge explicitement, puis on vérifie.
+if (-not (Get-PSDrive -Name Cert -ErrorAction SilentlyContinue)) {
+    Import-Module -Name Microsoft.PowerShell.Security -ErrorAction SilentlyContinue
+}
+if (-not (Get-PSDrive -Name Cert -ErrorAction SilentlyContinue)) {
+    throw ("le fournisseur de certificats 'Cert:' est absent de cette session " +
+           "(PSModulePath incomplet ?). Lancez le script depuis une session Windows PowerShell normale.")
+}
+
 $kitRoot = Get-KitRoot
 if (-not $kitRoot) { throw 'Windows Kits introuvable (clé KitsRoot10 absente du registre). WDK installé ?' }
 
@@ -223,6 +239,7 @@ $inf2cat   = Resolve-KitTool -KitRoot $kitRoot -ToolName 'inf2cat'
 if (-not $signTool) { throw "signtool.exe introuvable sous $kitRoot\bin" }
 if (-not $inf2cat)  { throw "inf2cat.exe introuvable sous $kitRoot\bin" }
 
+Write-Host ("PowerShell  : {0} ({1} bits)" -f $PSVersionTable.PSVersion, $(if ([Environment]::Is64BitProcess) { 64 } else { 32 }))
 Write-Host "paquet      : $PackageDir"
 Write-Host "signtool    : $signTool"
 Write-Host "inf2cat     : $inf2cat"

@@ -127,6 +127,15 @@ jobs:
           # Start-Process instead of the call operator: an expected non-zero exit
           # code (and any warning a WDK tool writes to stderr) must not abort the
           # PowerShell step by itself, we want to inspect the exit code.
+          # powershell.exe (Windows PowerShell 5.1) spawné depuis une étape pwsh
+          # hérite du PSModulePath de PowerShell 7. Résultat observé en CI : plus
+          # de fournisseur 'Cert:', donc "Cannot find the drive Cert" et
+          # "parameter cannot be found: CodeSigningCert". On repart des chemins
+          # de la machine.
+          $machineModules = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+          $userModules = [Environment]::GetEnvironmentVariable('PSModulePath', 'User')
+          $env:PSModulePath = (@($machineModules, $userModules) | Where-Object { $_ }) -join ';'
+
           $stdout = Join-Path $env:RUNNER_TEMP 'sign-out.txt'
           $stderr = Join-Path $env:RUNNER_TEMP 'sign-err.txt'
 
@@ -154,6 +163,8 @@ jobs:
           $highlights = $text | Select-String -Pattern 'empreinte|cible acceptée|^paquet|testsigning' -SimpleMatch:$false
           $summary = ($highlights | Select-Object -First 5 | ForEach-Object { $_.Line.Trim() }) -join ' | '
           if ($summary) { Write-Host "::notice::$summary" }
+          $versionLine = Get-Content $stdout -ErrorAction SilentlyContinue | Select-String -Pattern 'PowerShell' | Select-Object -First 1
+          if ($versionLine) { Write-Host "::notice::$($versionLine.Line.Trim())" }
           Write-Host "::notice::tools/sign-driver.ps1 finished with exit code 0"
 
       - name: Check the signed package
@@ -291,6 +302,15 @@ jobs:
           # Start-Process with redirected files: a non-zero exit code from the
           # script under test is the expected result here, it must not abort the
           # step by itself.
+          # powershell.exe (Windows PowerShell 5.1) spawné depuis une étape pwsh
+          # hérite du PSModulePath de PowerShell 7. Résultat observé en CI : plus
+          # de fournisseur 'Cert:', donc "Cannot find the drive Cert" et
+          # "parameter cannot be found: CodeSigningCert". On repart des chemins
+          # de la machine.
+          $machineModules = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+          $userModules = [Environment]::GetEnvironmentVariable('PSModulePath', 'User')
+          $env:PSModulePath = (@($machineModules, $userModules) | Where-Object { $_ }) -join ';'
+
           $letter = $env:SystemDrive.Substring(0, 1)
           Write-Host "system drive is ${letter}:"
 
@@ -327,6 +347,15 @@ jobs:
       - name: The injector rejects a malformed drive letter
         shell: pwsh
         run: |
+          # powershell.exe (Windows PowerShell 5.1) spawné depuis une étape pwsh
+          # hérite du PSModulePath de PowerShell 7. Résultat observé en CI : plus
+          # de fournisseur 'Cert:', donc "Cannot find the drive Cert" et
+          # "parameter cannot be found: CodeSigningCert". On repart des chemins
+          # de la machine.
+          $machineModules = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+          $userModules = [Environment]::GetEnvironmentVariable('PSModulePath', 'User')
+          $env:PSModulePath = (@($machineModules, $userModules) | Where-Object { $_ }) -join ';'
+
           $stdout = Join-Path $env:RUNNER_TEMP 'inject-bad-out.txt'
           $stderr = Join-Path $env:RUNNER_TEMP 'inject-bad-err.txt'
           $arguments = @(
