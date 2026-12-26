@@ -19,6 +19,28 @@ Le dépôt principal — chaîne de démarrage, chargeur, restauration — vit a
 | `tools/sign-driver.ps1` | certificat de test jetable, signature de `msdc.sys`, `inf2cat`, signature de `msdc.cat` |
 | `tools/inject-driver.ps1` | injection dans `boot.wim` / `install.wim` d'une clé et `testsigning` dans le BCD de la clé |
 | `emmc/integration.md` | comment amener le pilote à une machine de test : prérequis, étapes, limites |
+| `STATUS.md` | état réel des **14** blocs matériels : documenté / compilé en CI / testé sur le Chromebook |
+| `drivers/` | un dossier par bloc, avec un `docs.md` : Windows fournit-il déjà quelque chose, valeurs et sources, registres, dépendances, verdict |
+| `tools/check_docs.py` | vérifie la forme de cette documentation (14 lignes dans `STATUS.md`, cinq sections par `docs.md`, une source citée, aucun accès en écriture dans un squelette) |
+
+## Les 14 blocs matériels (tâche 3)
+
+Ordre demandé, un dossier par bloc dans `drivers/` : eMMC, USB/PHY/USB-C,
+horloges et alimentations, GPIO, PMIC MT6359, I2C et SPI, EC ChromeOS, écran et
+HDMI, audio, Wi-Fi et Bluetooth, température et fréquence CPU, IOMMU, vidéo et
+SCP, GPU Mali-G57.
+
+**Ce qui existe :** 14 `docs.md` avec, pour chaque bloc, la question « Windows
+fournit-il déjà quelque chose ? », les valeurs et leur source, les registres
+connus, les dépendances et un verdict explicite. **Un seul bloc a du code**
+(l'eMMC, en lecture seule). Les 13 autres ont un verdict « pas de code
+maintenant » avec la liste précise de ce qui manque — le plus souvent
+l'interruption du contrôleur, sa carte de registres, ou une description ACPI.
+
+**Ce qui n'existe pas :** aucun pilote testé sur la machine, et aucun pilote
+capable de faire démarrer Windows sur un CM1406. Le préalable n'est pas un
+pilote mais une description du matériel que Windows sache lire. `STATUS.md` le
+dit ligne par ligne, sans arrondi.
 
 ## État, sans embellissement
 
