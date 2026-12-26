@@ -171,16 +171,26 @@ jobs:
         shell: pwsh
         run: |
           $out = 'emmc\build\ARM64\Release'
-          foreach ($f in @('msdc.sys', 'msdc.inf', 'msdc.cat', 'msdc-testsigning.cer')) {
+
+          # Only the binary and the catalog carry a signature. The INF is not
+          # signed on its own: its hash is inside the catalog, which is why a
+          # catalog exists at all.
+          foreach ($f in @('msdc.sys', 'msdc.cat')) {
             $path = Join-Path $out $f
             if (-not (Test-Path $path)) { throw "$f missing from the signed package" }
-            if ($f -eq 'msdc-testsigning.cer') {
-              Write-Host ("::notice::{0} - {1} bytes - public certificate only" -f $f, (Get-Item $path).Length)
-              continue
-            }
             $signature = Get-AuthenticodeSignature -FilePath $path
-            Write-Host ("::notice::{0} - {1} bytes - {2}" -f $f, (Get-Item $path).Length, $signature.Status)
+            # "UnknownError" is expected here: the certificate is self-signed and
+            # this runner does not trust it. What matters is that a signature and
+            # a signer certificate are present.
+            Write-Host ("::notice::{0} - {1} bytes - status {2} - signer {3}" -f `
+              $f, (Get-Item $path).Length, $signature.Status, $signature.SignerCertificate.Subject)
             if ($null -eq $signature.SignerCertificate) { throw "$f carries no signature" }
+          }
+
+          foreach ($f in @('msdc.inf', 'msdc-testsigning.cer')) {
+            $path = Join-Path $out $f
+            if (-not (Test-Path $path)) { throw "$f missing from the signed package" }
+            Write-Host ("::notice::{0} - {1} bytes" -f $f, (Get-Item $path).Length)
           }
 
       - name: Check the INF (informational, does not fail the build yet)
