@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Injecte le pilote eMMC de diagnostic dans les images d'une clé de démarrage
     Windows, et active testsigning dans le BCD de cette clé.

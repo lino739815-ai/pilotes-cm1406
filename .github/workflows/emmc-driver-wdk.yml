@@ -231,6 +231,34 @@ jobs:
           }
           if ($failed) { throw "at least one script has a syntax error" }
 
+      - name: Encoding guard (non-ASCII needs a UTF-8 BOM)
+        shell: pwsh
+        run: |
+          # Windows PowerShell 5.1 decodes a .ps1 WITHOUT a byte order mark as
+          # ANSI. A French accent or an em dash then turns into garbage bytes and
+          # the parser dies on a perfectly valid line ("Unexpected token",
+          # "The string is missing the terminator"). That is exactly what
+          # happened in run #3 of this workflow: the files parsed fine under
+          # pwsh (UTF-8 by default) and failed under powershell.exe.
+          #
+          # Rule: a script is either pure ASCII, or it starts with a UTF-8 BOM.
+          $failed = $false
+          foreach ($file in Get-ChildItem -Path . -Recurse -Filter *.ps1 -File) {
+            $bytes = [System.IO.File]::ReadAllBytes($file.FullName)
+            $hasBom = ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF)
+            $nonAscii = 0
+            foreach ($b in $bytes) { if ($b -gt 0x7F) { $nonAscii++ } }
+
+            if ($nonAscii -gt 0 -and -not $hasBom) {
+              $failed = $true
+              Write-Host ("::error file={0}::{1} non-ASCII byte(s) and no UTF-8 BOM: Windows PowerShell 5.1 would misparse this file" -f $file.Name, $nonAscii)
+            } else {
+              $detail = if ($hasBom) { 'UTF-8 with BOM' } else { 'pure ASCII' }
+              Write-Host "::notice::$($file.Name) - $detail"
+            }
+          }
+          if ($failed) { throw "at least one script needs a UTF-8 BOM" }
+
       - name: No destructive storage command in the scripts
         shell: pwsh
         run: |

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Signe le paquet du pilote eMMC (msdc) avec un certificat de test jetable.
 
