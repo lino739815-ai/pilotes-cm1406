@@ -27,6 +27,8 @@ démarrage et une image de récupération.
 | `emmc/msdc.inf` : identifiant matériel `ACPI\CMWN0001` | passe InfVerif et produit `msdc.cat` ; **identifiant matériel non vérifié** (docs.md §8.1) |
 | projet VS KMDF ARM64 (`msdc.vcxproj`, `msdc.sln`) | construit par la CI, `KMDF 1.15`, `msdc.sys` en sortie |
 | workflow CI WDK ARM64 | vert |
+| `tools/sign-driver.ps1` (signature) | **exécuté en CI**, code 0 : `.sys` et `.cat` signés, artefact publié |
+| `tools/inject-driver.ps1` (injection) | écrit ; seul son garde-fou « disque système » est exercé en CI. **L'injection DISM et le BCD n'ont jamais été exécutés** |
 | adresses / IRQ / horloges / alimentations / broches | `docs.md`, avec 8 points « à vérifier » |
 
 Ce tableau est la seule chose que la CI permet d'affirmer. Tout le reste

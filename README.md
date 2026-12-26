@@ -15,7 +15,10 @@ Le dépôt principal — chaîne de démarrage, chargeur, restauration — vit a
 | `emmc/msdc.vcxproj`, `emmc/msdc.sln` | projet Visual Studio 2022 + WDK, ARM64 |
 | `emmc/docs.md` | adresses, interruption, horloges, alimentations, broches — **avec la source de chaque valeur** |
 | `emmc/roadmap.md` | feuille de route : 400 kHz, identification, lecture PIO, miniport, écriture, DMA |
-| `.github/workflows/emmc-driver-wdk.yml` | compilation du pilote avec le WDK sur `windows-2022` |
+| `.github/workflows/emmc-driver-wdk.yml` | compilation avec le WDK, signature par certificat de test, artefacts, analyse des scripts |
+| `tools/sign-driver.ps1` | certificat de test jetable, signature de `msdc.sys`, `inf2cat`, signature de `msdc.cat` |
+| `tools/inject-driver.ps1` | injection dans `boot.wim` / `install.wim` d'une clé et `testsigning` dans le BCD de la clé |
+| `emmc/integration.md` | comment amener le pilote à une machine de test : prérequis, étapes, limites |
 
 ## État, sans embellissement
 
@@ -28,10 +31,24 @@ fournit plus `x86\InfVerif.dll`), décoration TargetOSVersion sur la section
 modèles (InfVerif erreur 1199, à cause de `DIRID 13`), et `SignMode=Off` en CI
 (aucun certificat).
 
+Le paquet est aussi **signé par un certificat de test jetable** en CI et
+publié dans l'artefact `msdc-arm64-release-signed` (`msdc.sys` signé,
+`msdc.cat` généré par inf2cat puis signé, certificat public) ; les scripts
+PowerShell sont analysés syntaxiquement, un garde-fou vérifie leur encodage,
+aucun ne contient de commande de formatage ou de partitionnement, et le
+garde-fou « refuse le disque système » de `tools/inject-driver.ps1` est exercé
+en CI sur un vrai volume. Le détail est dans `emmc/integration.md` §10.
+
 **Ce qui n'est pas prouvé.** Le pilote **n'a jamais été chargé ni exécuté sur la
 machine**. Il n'a jamais lu un seul registre du contrôleur réel, jamais été
 associé au périphérique (`ACPI\CMWN0001` n'est pas vérifié), et il ne prouve
-rien sur le fonctionnement de l'eMMC.
+rien sur le fonctionnement de l'eMMC. Les scripts d'injection n'ont jamais
+tourné contre une vraie clé de démarrage : seul le refus du disque système est
+exercé en CI.
+
+**Attention :** ce pilote est un diagnostic. Il n'expose aucun stockage et
+**ne permet pas à l'installateur Windows de voir l'eMMC**. Voir
+`emmc/integration.md`.
 - Il est **en lecture seule** : il mappe la fenêtre de registres du contrôleur,
   journalise ce qu'il lit, et n'écrit **aucun** registre, n'envoie **aucune**
   commande à la carte.

@@ -10,3 +10,8 @@ Release/
 .vs/
 *.vcxproj.user
 *.log
+
+# Never commit a private key. (A .cer is public and harmless; a .pfx is not.)
+*.pfx
+*.pvk
+*.snk
