@@ -55,6 +55,14 @@ jobs:
 
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
+        with:
+          # 64-bit MSBuild on purpose. WDK 10.0.26100 no longer ships a 32-bit
+          # InfVerif.dll, and the InfVerif MSBuild task loads the DLL matching
+          # the host MSBuild: with the default (x86) MSBuild the build dies with
+          # "Unable to load DLL 'x86\InfVerif.dll'", and ApiValidator then fails
+          # with "aitstatic returned exit code 193". Seen in run #1 of this
+          # workflow, fixed by this line.
+          msbuild-architecture: x64
 
       - name: Build (KMDF, ARM64, Release)
         shell: pwsh
