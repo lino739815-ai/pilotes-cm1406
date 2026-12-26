@@ -44,5 +44,8 @@ reste du système capable de décrire le matériel.
 
 **Cadre choisi pour la suite** : un miniport **`sdport`**, pas `Storport`.
 L'analyse complète (16 fonctions du contrat, 11 opérations de bus, correspondance
-avec `mtk-sd.c`, incompatibilités, deux réserves bloquantes) est dans
-[`../../emmc/bus-driver-choice.md`](../../emmc/bus-driver-choice.md).
+avec `mtk-sd.c`, incompatibilités, réserves) est dans
+[`../../emmc/bus-driver-choice.md`](../../emmc/bus-driver-choice.md). Les deux
+réserves de la première version y sont **levées** : le PIO existe et est
+documenté (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`), et la seconde fenêtre de
+registres est facultative.

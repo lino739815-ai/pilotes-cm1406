@@ -3,10 +3,22 @@
 Question posée : **un miniport `sdport` peut-il piloter le contrôleur MSDC du
 MT8189 (qui n'est pas SDHCI) avec une eMMC soudée ?**
 
-Réponse courte : **`sdport` est le bon cadre**, ce n'est pas `Storport` — mais
-avec **deux réserves bloquantes à lever avant d'écrire la première ligne**, et
-une troisième qui limite le débit. Détail ci-dessous, avec la source de chaque
-affirmation.
+Réponse courte : **`sdport` est le bon cadre**, ce n'est pas `Storport`.
+
+Les **deux réserves bloquantes** de la première version de ce document sont
+**levées** (révision du 2026-12-26, grâce au pilote U-Boot `drivers/mmc/mtk-sd.c`
+que le demandeur a signalé) :
+
+- **réserve 2 (PIO)** : le port de données FIFO existe et est documenté —
+  `MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`, FIFO de 128 octets, bit `MSDC_CFG`
+  n° 3 pour choisir le PIO (voir § 4.3 et `docs.md` § 3) ;
+- **réserve 1 (seconde fenêtre de registres)** : elle n'est **pas nécessaire** —
+  elle ne sert qu'au réglage de phase (`EMMC_TOP_CONTROL`/`EMMC_TOP_CMD`), et
+  les deux pilotes publics retombent sur `PAD_TUNE`/`PAD_TUNE0`, **dans la
+  fenêtre principale**, quand elle est absente (voir § 4.2).
+
+Il reste **une réserve non bloquante** (HS400 enhanced strobe, § 4.6) et un
+préalable hors pilote (la description ACPI, § 4.8).
 
 Ce document ne contient **aucun code** : c'est une décision d'architecture.
 
@@ -17,6 +29,7 @@ Ce document ne contient **aucun code** : c'est une décision d'architecture.
 | **SAMPLE** | `microsoft/Windows-driver-samples`, `sd/miniport/sdhc/` (branche `main`) : `README.md` (793 o), `sdhc.h` (2 126 lignes), `sdhc.c` (3 465 lignes), `sdhc.inx` | Le seul miniport `sdport` public. Il montre **quelles fonctions** un miniport doit fournir, et comment `sdport.sys` les appelle. |
 | **MS** | `MicrosoftDocs/windows-driver-docs`, `windows-driver-docs-pr/sd/*.md` | La pile SD côté documentation : `sdbus.sys`, `sffdisk.sys`, `sffp_sd.sys`, `ntddsd.h`, `SdBusSubmitRequest`. |
 | **MTK** | `torvalds/linux`, `drivers/mmc/host/mtk-sd.c`, commit `a79543c10b2022bbe6bc557a4c2f945f3b959e9e` | Le pilote Linux du même contrôleur : ce que le matériel demande réellement. |
+| **U2** | `u-boot/u-boot`, `drivers/mmc/mtk-sd.c`, commit `ece349ade2973e220f524ce59e59711cc919263f` (51 470 octets) | Le pilote du **chargeur**, qui lit réellement l'eMMC de cette machine en **PIO** : port FIFO, compteurs, mode DMA/PIO, et la façon dont il se passe de la seconde fenêtre de registres. Lu pour comprendre ; **aucune ligne recopiée** (GPL-2.0). |
 | **P1** | `permuxlinux/permux` `e4b7c847`, `kernel/dts/mt8189-tarkin*.dts` | La configuration d'une eMMC soudée sur cette machine (8 bits, HS400, `hs400-ds-delay`). |
 | **DOSSIER** | `docs.md` de ce dépôt | Adresses et registres déjà relevés (tâche 1). |
 
@@ -70,7 +83,7 @@ C'est ce qui rend un contrôleur non SDHCI possible.
 |---|---|---|---|---|
 | 1 | `GetSlotCount` (`:105`) | nombre de slots (1 ici) | `msdc_probe` (un `mmc_host` par contrôleur) | oui, trivial |
 | 2 | `GetSlotCapabilities` (`:187`) | remplit `SDPORT_CAPABILITIES` | `mmc->caps`/`caps2`, `mmc->f_min/f_max` | oui, mais voir § 3.3 |
-| 3 | `Initialize` (`:222`) | reçoit `PhysicalBase`, `VirtualBase`, `Length`, `CrashdumpMode` | `msdc_init_hw` (`:1923`) | **partiel** : une seule fenêtre de registres (§ 4.2) |
+| 3 | `Initialize` (`:222`) | reçoit `PhysicalBase`, `VirtualBase`, `Length`, `CrashdumpMode` | `msdc_init_hw` (`:1923`) | compatible : la seconde fenêtre de registres est facultative (§ 4.2) |
 | 4 | `IssueBusOperation` (`:459`) | 11 opérations de bus (tableau § 3.2) | `msdc_ops_set_ios` (`:2190`), `msdc_set_mclk` (`:1058`), `msdc_set_buswidth` (`:1689`), `msdc_ops_switch_volt` (`:1712`) | **partiel** : 2 opérations sans équivalent MSDC (§ 3.2) |
 | 5 | `GetCardDetectState` (`:565`) | carte présente ? | `msdc_get_cd` (`:2766`) | oui : renvoyer toujours vrai (eMMC soudée) |
 | 6 | `GetWriteProtectState` (`:596`) | protégée en écriture ? | pas d'équivalent (pas de broche WP sur eMMC) | oui : toujours faux |
@@ -93,7 +106,7 @@ l'exemple :
 | Opération | Ce que l'exemple fait | Équivalent MSDC | Verdict |
 |---|---|---|---|
 | `SdResetHost` | écrit `SDHC_CLOCK_CONTROL` / reset | `msdc_reset_hw` (`:782`) | compatible |
-| `SdSetClock` | diviseur SDHCI (bits 15:8) | `msdc_set_mclk` (`:1058`), `MSDC_CFG` + top | compatible, **calcul différent** (MTK : `div = ceil(src/(4·hz))`, 12 bits) |
+| `SdSetClock` | diviseur SDHCI (bits 15:8) | `msdc_set_mclk` (`:1058`) : diviseur dans `MSDC_CFG`, source dans `topckgen` (bloc 3) | compatible, **calcul différent** (MTK : `div = ceil(src/(4·hz))`, 12 bits) |
 | `SdSetVoltage` | `SDHC_POWER_CONTROL` : 3,3 V / 3,0 V / 1,8 V (`SDHC_PC_*`) | `msdc_ops_switch_volt` (`:1712`) | compatible (autre registre) |
 | `SdSetBusWidth` | largeur **1, 4 ou 8** (`:1395`) | `msdc_set_buswidth` (`:1689`) | compatible — **8 bits est exprimable**, c'est ce qu'il faut pour l'eMMC |
 | `SdSetBusSpeed` | `SdBusSpeedNormal`, `High`, `SDR12`, `SDR25`, `SDR50`, `DDR50`, `SDR104`, **`HS200`, `HS400`** (`:1447`) | `msdc_ops_set_ios` + `mmc->ios.timing` | compatible pour exprimer, **mais** voir § 4.6 |
@@ -148,41 +161,84 @@ L'exemple est **100 % SDHCI** : `SDHC_HOST_CONTROL`, `SDHC_CAPABILITIES`,
 Conséquence : seule la **structure** du pilote se réutilise ; **aucune** ligne
 d'accès registre.
 
-### 4.2 Deux fenêtres de registres, `sdport` n'en donne qu'une
+### 4.2 Deux fenêtres de registres — levée : la seconde est facultative
 
 `Initialize` reçoit (`sdhc.c:226`) `PhysicalBase`, `VirtualBase`, `Length` :
-**une** plage. Or le MT8189 exige deux fenêtres pour l'eMMC :
+**une** plage. Or le nœud eMMC du MT8189 en déclare deux :
 
 - `0x11230000` + `0x10000` (le contrôleur), et
-- `0x11e70000` + `0x1000` (le « top », pour les portes d'horloge du sous-système).
+- `0x11e70000` + `0x1000` (le « top »).
 
-Preuve côté matériel : `mt8189_compat` a `.needs_top_base = true` (MTK `:691`)
-et `msdc_set_mclk` (`:1058`) écrit dans cette seconde fenêtre. Preuve côté
-machine : le `dts` P1 déclare `reg = <0 0x11230000 0 0x10000>, <0 0x11e70000 0
-0x1000>`.
+Ma première lecture en faisait une réserve bloquante au motif que le « top »
+portait les portes d'horloge. **C'est faux**, et les deux pilotes publics le
+montrent :
 
-Trois issues possibles, aucune vérifiée : (a) présenter les deux plages dans le
-même `_CRS` ACPI et les mapper soi-même dans `Initialize` en ignorant
-`VirtualBase` ; (b) passer par une ressource enfant (un second périphérique ACPI
-pour le « top ») ; (c) ne jamais toucher au top en laissant le firmware régler
-les horloges — possible pour l'identification à 400 kHz, **impossible** pour
-changer de fréquence. **À vérifier** dans `sdport.h`/`WDF` : un miniport
-`sdport` a-t-il le droit de mapper une seconde plage ?
+- ce que contient la seconde fenêtre, ce sont **deux registres de réglage de
+  phase** : `EMMC_TOP_CONTROL` (`0x00`) et `EMMC_TOP_CMD` (`0x04`) (MTK
+  `:95`-`:96`, U2 `struct msdc_top_regs`). Rien d'autre ;
+- U2 lit cette fenêtre comme **facultative** : `dev_read_addr_index(dev, 1)`,
+  et **toutes** les utilisations sont gardées par `if (host->top_base)` ;
+- MTK fait de même : `if (!host->top_base)` (`:1028`), `if (host->top_base)`
+  (`:1159`, `:1172`, `:1970`, `:2057`, `:2073`) ;
+- et surtout, quand la seconde fenêtre manque, les deux pilotes écrivent les
+  mêmes réglages **dans la fenêtre principale** : `host->base + tune_reg`, où
+  `tune_reg` = `MSDC_PAD_TUNE0` = **`0xf0`** pour le MT8189 (`.pad_tune_reg =
+  MSDC_PAD_TUNE0`, MTK `:696`), ou `MSDC_PAD_TUNE` = `0xec` pour d'autres SoC
+  (MTK `:80`-`:81`). U2 a exactement la même bifurcation dans
+  `msdc_set_cmd_delay` / `msdc_set_data_delay`.
 
-C'est la **réserve n° 1**, et elle est bloquante : sans elle, le pilote ne peut
-pas changer la fréquence d'horloge, donc pas sortir de 400 kHz.
+Autrement dit : **un miniport qui ne voit que `0x11230000` peut tout faire**,
+y compris changer de fréquence, en réglant `PAD_TUNE0` à `0xf0`. La fréquence
+elle-même se règle dans le `MSDC_CFG` de la fenêtre principale (bits diviseur
+`CKDIV`/`CKMOD`), et l'horloge source (`CLK_TOP_MSDC50_0_SEL`, dans `topckgen`)
+est du ressort du firmware — c'est le bloc 3, pas ce pilote.
 
-### 4.3 Le port FIFO (PIO) est inconnu
+Ce qui reste **à vérifier**, et ce n'est plus bloquant :
 
-`SdTransferMethodPio` existe, mais nos sources ne donnent **pas** l'offset du
-port de données FIFO du MSDC : `mtk-sd.c` est un pilote DMA uniquement (le bit
-PIO du `MSDC_CFG` était effacé à chaque transfert, cf. `docs.md`). Un miniport
-peut donc annoncer `PioTransferMaxThreshold = 0` / ne pas supporter PIO… **à
-vérifier** : `sdport` sait-il fonctionner avec un miniport qui ne supporte que
-`SgDma` ? C'est le cas le plus probable (la voie normale), mais ce n'est écrit
-nulle part dans l'exemple.
+1. **La priorité entre les deux.** Si le chargeur a déjà écrit
+   `EMMC_TOP_CONTROL`/`EMMC_TOP_CMD`, est-ce `PAD_TUNE0` ou la fenêtre « top »
+   que le matériel applique ? MTK préfère le « top » quand il existe ; U2 aussi.
+   Sur une machine où le « top » est déjà programmé par coreboot, écrire
+   `PAD_TUNE0` pourrait n'avoir aucun effet. À vérifier sur le silicium, pas
+   dans le code.
+2. **Le droit de mapper une seconde plage depuis un miniport.** Utile seulement
+   si (1) montre que le « top » gagne. Piste à explorer, sans preuve à ce
+   jour : le commentaire de `GetSlotCapabilities` dans l'exemple
+   (`sdhc.c:196`) dit littéralement « *Override for miniport to provide host
+   register mapping information if the memory range provided by the underlying
+   bus isn't sufficient* » — ce qui suggère que `SDPORT_CAPABILITIES` porte un
+   mécanisme de mapping. **À vérifier** dans `sdport.h`.
 
-`DOSSIER` marque déjà cette valeur « à vérifier » ; elle le reste.
+### 4.3 Le PIO — levée : U-Boot le fait, et le port est documenté
+
+Ma première lecture disait « port FIFO inconnu, donc PIO impossible ». **C'est
+faux** : le pilote U-Boot (U2) fait du PIO sur ce même contrôleur, et il est
+même le seul à le faire publiquement. Les faits, sans recopier une ligne de code
+GPL (détail complet dans `docs.md` § 3) :
+
+| Fait | Valeur | Source |
+|---|---|---|
+| Port d'émission | **`MSDC_TXDATA` = `0x18`** | U2, `struct mtk_sd_regs` |
+| Port de réception | **`MSDC_RXDATA` = `0x1c`** | U2, même structure |
+| Choix du mode PIO | `MSDC_CFG` bit **3** (`MSDC_CFG_PIO`) | U2 `#define` |
+| Occupation FIFO | `MSDC_FIFOCS` : `RXCNT` bits 7:0, `TXCNT` bits 23:16 | U2 `#define` |
+| Profondeur | **128 octets** | U2 `MSDC_FIFO_SIZE` |
+| Accès | octet (`readb`) ou mot 32 bits (`readl`) | U2 `msdc_fifo_read`, `msdc_pio_write` |
+| Tranches | `min(reste, 128)`, en attendant la place libre | U2 `msdc_pio_read`/`msdc_pio_write` |
+| PIO **et** DMA | les deux chemins existent (`use_dma_mode`) | U2 |
+
+Traduction pour `sdport` :
+
+- `SdTransferMethodPio` est **implémentable** → la réserve tombe ;
+- `SDPORT_CAPABILITIES.PioTransferMaxThreshold` peut valoir **128** (la
+  profondeur du FIFO ; l'exemple annonce 64) ;
+- `SdTransferMethodSgDma` reste l'objectif de débit : le PIO tourne en boucle
+  sur `FIFOCS`, sans interruption, et ne convient qu'à l'identification et aux
+  premiers blocs. Un miniport peut donc démarrer **PIO seul**, puis ajouter le
+  DMA MTK (descripteurs GPD/BD, MTK `msdc_init_gpd_bd` `:2158`) — les deux
+  méthodes ne sont pas exclusives ;
+- ce que U2 ne dit pas : le comportement du FIFO **en 8 bits de bus**. À
+  vérifier le jour du transfert 8 bits.
 
 ### 4.4 Le modèle d'achèvement diffère
 
@@ -250,8 +306,8 @@ L'exemple accepte un contrôleur énuméré en **ACPI** (`SdBusTypeAcpi`,
 `sdhc.c:141`) ou en PCI (`SdBusTypePci`, `:152`). Le CM1406 n'a aujourd'hui
 **aucune** description ACPI. Aucun miniport, même parfait, ne sera chargé sans
 un `_HID` qui corresponde à son `.inf`, un `_CRS` avec la plage mémoire et la
-GSI, et une entrée d'interruption. C'est la **réserve n° 2**, et elle est en
-dehors du pilote.
+GSI, et une entrée d'interruption. C'est le **préalable hors pilote** : aucun
+miniport, même parfait, ne sera chargé sans lui.
 
 ## 5. Verdict
 
@@ -264,38 +320,43 @@ dehors du pilote.
 - l'exemple officiel prouve qu'un miniport tiers est le chemin prévu ;
 - `Storport` obligerait à réécrire le protocole eMMC, sans bénéfice.
 
-**Deux réserves bloquantes, à lever avant d'écrire du code** — elles ne se
-lèvent pas en lisant davantage d'exemples, il faut le WDK sous la main :
+**Les deux réserves bloquantes de la version précédente sont levées :**
 
-1. **La seconde fenêtre de registres** (`0x11e70000`, « top ») alors que
-   `Initialize` n'en fournit qu'une : sans elle, pas de changement de fréquence.
-2. **L'absence de PIO** (port FIFO inconnu) : il faut confirmer que `sdport`
-   accepte un miniport `SgDma` uniquement.
+1. **Seconde fenêtre de registres** (`0x11e70000`) : elle ne porte que deux
+   registres de réglage de phase (`EMMC_TOP_CONTROL`, `EMMC_TOP_CMD`) et elle
+   est facultative chez les deux pilotes publics ; sans elle, on règle la même
+   chose dans `PAD_TUNE0` (`0xf0`) de la fenêtre principale (§ 4.2).
+   Reste **à vérifier** — non bloquant — la priorité entre les deux réglages.
+2. **PIO** : le port de données existe (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`,
+   FIFO 128 octets, `MSDC_CFG` bit 3), et U-Boot s'en sert pour lire l'eMMC de
+   cette machine (§ 4.3, `docs.md` § 3).
 
-**Troisième réserve, non bloquante** : HS400/enhanced strobe n'est pas
-exprimable proprement ; viser HS200.
+**Réserve restante, non bloquante** : HS400 + enhanced strobe n'est pas
+exprimable proprement par `sdport` ; viser **HS200** (§ 4.6).
 
-Tant que (1) et (2) ne sont pas vérifiées sur le WDK réel, l'étiquette exacte
-est **« `sdport`, à confirmer »** — pas « à vérifier » au sens « on ne sait pas
-quel cadre », mais « le cadre est choisi, deux points du contrat restent à
-confirmer ».
+L'étiquette exacte est donc **« `sdport`, faisable »** — et non plus « à
+confirmer sur deux points ». Ce qui reste à vérifier n'empêche pas d'écrire le
+miniport ; c'est le comportement fin (priorité du réglage de phase, FIFO en
+8 bits, HS400) qui demandera le matériel.
 
-### Ce qui ferait basculer la réponse
+### Ce qui ferait encore basculer la réponse
 
 | Si… | Alors |
 |---|---|
-| `sdport` refuse une seconde plage mémoire et le firmware ne règle pas les horloges | `sdport` reste possible mais coincé à 400 kHz → inutilisable → revoir vers un miniport `Storport` + protocole eMMC minimal (lecture seule d'abord) |
-| `sdport` exige `Pio` ou `ScatterGatherDma` avec descripteurs au format SDHCI | impossible : MSDC a ses propres descripteurs (MTK `msdc_init_gpd_bd` `:2158`) → vérifier que `DmaDescriptorSize` est bien « à la convenance du miniport » |
-| `sdport` n'accepte pas une carte non amovible sans détection | à vérifier : `GetCardDetectState` renvoie vrai en permanence, ce qui est le cas d'un eMMC |
+| Le matériel ignore `PAD_TUNE0` dès que le « top » est programmé par le chargeur, **et** un miniport ne peut pas mapper la seconde plage | coincé au réglage de phase imposé par coreboot : utilisable à basse vitesse seulement → envisager de faire régler ces deux registres par le chargeur pour le mode visé |
+| `sdport` n'accepte que `SgDma` **et** impose un format de descripteur SDHCI/ADMA2 | MSDC a ses propres descripteurs GPD/BD (MTK `:2158`) → vérifier `DmaDescriptorSize` dans `sdport.h` ; à défaut, `Storport` redevient une option, mais coûteuse |
+| `sdport` refuse une carte non amovible sans détection | `GetCardDetectState` renvoie vrai en permanence : c'est le cas normal d'un eMMC, risque faible |
+| `sdport` n'accepte que des miniports signés WHQL | impossible à contourner côté projet ; c'est le seul point qui pourrait arrêter le travail, **à vérifier** avant d'écrire du code |
 
 ## 6. Ce que ce document ne dit pas
 
 - Il ne dit pas que le pilote fonctionnera : aucun miniport MSDC n'existe, et
-  rien n'a été compilé.
+  rien n'a été compilé. Le PIO est documenté, pas testé sous Windows.
 - Il ne dit pas que `sdport` est utilisable par un tiers non signé par
   Microsoft : c'est un pilote de port (`sdport.sys`) livré par Windows ; le
   miniport tiers, lui, se signe comme n'importe quel pilote (voir
   `tools/sign-driver.ps1`), mais **à vérifier** : certains ports n'acceptent que
   des miniports signés WHQL.
 - Il ne remplace pas la lecture de `sdport.h` : c'est le prochain document à
-  écrire, une fois le WDK installé sur une machine Windows.
+  écrire, une fois le WDK installé sur une machine Windows. Il ne reste, après
+  les levées ci-dessus, que des questions fines à y trancher.

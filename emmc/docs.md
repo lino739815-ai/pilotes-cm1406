@@ -18,6 +18,7 @@ GitHub Actions) ne prouve que la compilation : voir `roadmap.md`.
 | **P2** | `permuxlinux/permux`, `scripts/verify-image.sh`, `scripts/show-tarkin-nodes.sh` | même commit | chemins DTB qui confirment l'adresse du contrôleur (`/soc/mmc@11230000`) |
 | **U1** | `u-boot/u-boot`, `arch/arm/dts/mt8189.dtsi` | master `ece349ade297`, blob `ce4c32c4` | nœud `mmc0:` complet : `reg`, `interrupts`, `clocks` |
 | **L1** | `torvalds/linux`, `drivers/mmc/host/mtk-sd.c` | master `a79543c10b20` (2026-12-24), blob `b7a45d56` | offsets de registres, masques de bits, comportement du pilote Linux (GPL-2.0) |
+| **U2** | `u-boot/u-boot`, `drivers/mmc/mtk-sd.c` | master `ece349ade297` (2026-07-06), 51 470 octets | **le seul pilote public qui fasse du PIO** : port de données FIFO, bits `MSDC_CFG_PIO`, compteurs FIFO, taille de FIFO (GPL-2.0, lu pour comprendre, non recopié) |
 
 Ce qui **n'est pas** disponible et qui rend certaines lignes « à vérifier » :
 
@@ -64,7 +65,9 @@ Offsets et noms : L1 l.54-89. Aucun de ces offsets n'est repris d'ailleurs.
 | `0x08` | `MSDC_PS` | état des broches (DAT, CMD, CD, WP) | lecture seule |
 | `0x0c` | `MSDC_INT` | état des interruptions (écriture 1 = acquittement) | lecture seule |
 | `0x10` | `MSDC_INTEN` | activation des interruptions | lecture seule |
-| `0x14` | `MSDC_FIFOCS` | remplissage FIFO, bit de vidage (`CLR`, bit 31) | lecture seule |
+| `0x14` | `MSDC_FIFOCS` | remplissage FIFO : `RXCNT` bits 7:0, `TXCNT` bits 23:16 (U2), bit de vidage (`CLR`, bit 31) | lecture seule |
+| `0x18` | `MSDC_TXDATA` | **port de données du FIFO, émission** (U2, `struct mtk_sd_regs`) | non touché |
+| `0x1c` | `MSDC_RXDATA` | **port de données du FIFO, réception** (U2, `struct mtk_sd_regs`) | non touché |
 | `0x30` | `SDC_CFG` | largeur de bus, délais d'expiration | lecture seule |
 | `0x34` | `SDC_CMD` | commande à émettre | non touché |
 | `0x38` | `SDC_ARG` | argument de la commande | non touché |
@@ -82,9 +85,39 @@ Offsets et noms : L1 l.54-89. Aucun de ces offsets n'est repris d'ailleurs.
 | `0x208`…`0x220` | `EMMC50_CFG0`…`3` | réglages eMMC 5.0/HS400 | non touché |
 | `0x228` | `SDC_FIFO_CFG` | configuration FIFO | non touché |
 
-**Le port de données du FIFO n'est pas identifié** dans L1 (le pilote Linux
-travaille toujours en DMA) : l'adresse à utiliser pour une lecture PIO est
-**à vérifier** (section 8, point 7).
+### Le PIO, documenté par U2 (et non plus « à vérifier »)
+
+L1 (Linux) travaille **toujours** en DMA : il ne contient donc aucun port de
+données FIFO. Le pilote **U-Boot** (`drivers/mmc/mtk-sd.c`, source U2), lui, fait
+du PIO — c'est même son mode principal sur cette machine, puisqu'un chargeur lit
+l'eMMC avant que quoi que ce soit d'autre ne soit initialisé. Les faits relevés
+dans U2, sans en recopier une ligne (GPL-2.0) :
+
+| Fait | Valeur | Où, dans U2 |
+|---|---|---|
+| Port d'émission | `MSDC_TXDATA` = **`0x18`** | champ `msdc_txdata` de `struct mtk_sd_regs` |
+| Port de réception | `MSDC_RXDATA` = **`0x1c`** | champ `msdc_rxdata` de la même structure |
+| Sélection du mode PIO | `MSDC_CFG` bit **3** (`MSDC_CFG_PIO`) | `#define MSDC_CFG_PIO` |
+| Occupation du FIFO | `MSDC_FIFOCS` : `RXCNT` = bits **7:0**, `TXCNT` = bits **23:16** | `MSDC_FIFOCS_RXCNT` / `_TXCNT` |
+| Profondeur du FIFO | **128** octets | `MSDC_FIFO_SIZE` |
+| Accès | par octet (`readb`/`writeb`) **ou** par mot de 32 bits (`readl`/`writel`) | `msdc_fifo_read`, `msdc_pio_write` |
+| Découpage | transfers par tranches de `min(reste, 128)`, en attendant que le FIFO ait la place | `msdc_pio_read`, `msdc_pio_write` |
+| Attente | boucle sur `FIFOCS` + `MSDC_INT` (pas d'interruption) | mêmes fonctions |
+| Les deux modes existent | U2 a **PIO et DMA** (`use_dma_mode`) | `struct msdc_host` |
+
+Conséquences pour un pilote Windows :
+
+- un miniport `sdport` qui n'implémente que `SdTransferMethodPio` est
+  **possible** : le port de données existe, il est à `0x18`/`0x1c`, et la
+  profondeur de 128 octets donne un seuil naturel pour
+  `SDPORT_CAPABILITIES.PioTransferMaxThreshold` (l'exemple `sdhc` annonce 64) ;
+- le PIO est **lent** (boucle sur `FIFOCS`) : suffisant pour identifier la carte
+  et lire les premiers blocs, pas pour installer Windows. Le DMA reste
+  l'objectif ; le PIO est la béquille qui permet d'avancer sans lui ;
+- ce que U2 **ne** donne pas : la sémantique exacte des 4 mots réservés
+  `0x20`…`0x2c`, et le comportement du FIFO en 8 bits de bus (U2 ne teste que
+  des largeurs d'accès, pas de bus). **À vérifier** le jour où on écrira le
+  transfert 8 bits.
 
 ---
 
@@ -241,7 +274,10 @@ entre cette valeur et les champs de registre est **à vérifier** avant HS400.
 4. **Domaine d'alimentation** du contrôleur et qui l'active.
 5. **État des régulateurs** `vemc_1` et `vufs` au démarrage de Windows.
 6. **État du pinmux MSDC0** au moment où Windows prend la main.
-7. **Adresse du port de données FIFO** pour une lecture PIO (absente de L1).
+7. ~~**Adresse du port de données FIFO** pour une lecture PIO~~ — **levé le
+   2026-12-26** : `MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`, FIFO de 128 octets,
+   d'après U2 (voir la section 3, « Le PIO, documenté par U2 »). Reste à
+   vérifier : le comportement du FIFO en 8 bits de bus.
 8. **Correspondance `hs400-ds-delay`** → champs de `PAD_DS_TUNE` /
    `EMMC50_PAD_DS_TUNE` (pour la suite HS400 uniquement).
 
