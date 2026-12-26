@@ -160,14 +160,24 @@ jobs:
           }
 
       - name: Check the INF with infverif (informational)
+        # Informational on purpose: the WDK build already runs InfVerif and
+        # fails on real problems (it caught DIRID 13/1322 and the missing
+        # TargetOSVersion decoration/1199). This extra call exists to make the
+        # remaining remarks readable as annotations; it must not fail the job.
+        continue-on-error: true
         shell: pwsh
         run: |
           $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
             -Recurse -Filter infverif.exe -ErrorAction SilentlyContinue |
             Select-Object -First 1
           if (-not $infverif) { Write-Host "infverif.exe not found"; exit 0 }
-          & $infverif.FullName /w sdport-miniport\build\ARM64\Release\msdcport.inf
-          Write-Host "infverif exit code: $LASTEXITCODE"
+
+          $output = & $infverif.FullName /w sdport-miniport\build\ARM64\Release\msdcport.inf 2>&1
+          $code = $LASTEXITCODE
+          foreach ($line in $output) {
+            if ("$line".Trim()) { Write-Host "::warning::infverif: $line" }
+          }
+          Write-Host "infverif exit code: $code"
 
       - name: Upload the package
         uses: actions/upload-artifact@v4
