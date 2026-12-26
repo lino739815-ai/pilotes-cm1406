@@ -114,46 +114,27 @@ function Get-Lines {
     param([string]$Text, [string]$Pattern, [int]$Context = 2)
 
     $lines = $Text -split "`n"
-    $wanted = @()
-    for ($i = 0; $i -lt $lines.Length; $i++) {
-        if ($lines[$i] -match $Pattern) {
-            $from = [Math]::Max(0, $i - $Context)
-            $to = [Math]::Min($lines.Length - 1, $i + $Context)
-            $wanted += ($lines[$from..$to] -join "`n")
+    # Typedefs without braces: scalar aliases (SDPORT_COMMAND_INDEX...) and
+# function pointer types (PSDPORT_GET_SLOT_COUNT...). Both are needed to write
+# a miniport that compiles.
+function Get-SimpleTypedefs {
+    param([string]$Text)
+
+    $lines = $Text -split "`r?`n"
+    $result = @()
+    $buffer = ''
+    foreach ($line in $lines) {
+        $trimmed = $line.TrimStart()
+        if (-not $buffer -and $trimmed -notmatch '^typedef\b') { continue }
+        if (-not $buffer -and $trimmed -match '\{') { continue }   # brace blocks are handled elsewhere
+        $buffer = if ($buffer) { $buffer + ' ' + $trimmed } else { $trimmed }
+        if ($buffer -match ';\s*$') {
+            $result += ($buffer -replace '\s+', ' ')
+            $buffer = ''
         }
     }
-    return $wanted
+    return $result
 }
-
-$roots = Get-IncludeRoots -Explicit $IncludeRoot
-$headers = Find-SdportHeaders -Roots $roots
-
-$report = New-Object System.Collections.ArrayList
-[void]$report.Add('# sdport.h summary (generated, not part of the repository)')
-[void]$report.Add('')
-[void]$report.Add("date: $(Get-Date -Format o)")
-[void]$report.Add("searched: $($roots -join '; ')")
-
-if ($headers.Count -eq 0) {
-    [void]$report.Add('')
-    [void]$report.Add('RESULT: sdport.h not found. The WDK is missing or the include root is different.')
-    $report -join "`n" | Set-Content -LiteralPath $OutputFile -Encoding UTF8
-    Write-Host "sdport.h not found; summary written to $OutputFile"
-    exit 2
-}
-
-$wanted = @(
-    'SDPORT_INITIALIZATION_DATA',
-    'SDPORT_CAPABILITIES',
-    'SDPORT_BUS_OPERATION',
-    'SDPORT_BUS_OPERATION_TYPE',
-    'SDPORT_REQUEST',
-    'SDPORT_COMMAND',
-    'SDPORT_REQUEST_TYPE',
-    'SDPORT_TRANSFER_METHOD',
-    'SDPORT_TRANSFER_TYPE',
-    'SDPORT_RESPONSE_TYPE'
-)
 
 foreach ($header in $headers) {
     $text = Get-Content -LiteralPath $header.FullName -Raw
@@ -166,26 +147,23 @@ foreach ($header in $headers) {
     [void]$report.Add("typedef blocks found: $($blocks.Count)")
     [void]$report.Add('')
 
-    [void]$report.Add('### every typedef name in this header')
+    # Every structure and enum, whole, in the order of the header.
     foreach ($block in $blocks) {
-        [void]$report.Add("- $((Get-BlockNames -Block $block) -join ', ')")
+        $names = (Get-BlockNames -Block $block) -join ', '
+        [void]$report.Add("### $names")
+        [void]$report.Add('```c')
+        [void]$report.Add($block.Trim())
+        [void]$report.Add('```')
+        [void]$report.Add('')
     }
-    [void]$report.Add('')
 
-    foreach ($name in $wanted) {
-        $match = $blocks | Where-Object { (Get-BlockNames -Block $_) -contains $name } | Select-Object -First 1
-        if ($match) {
-            [void]$report.Add("### $name")
-            [void]$report.Add('```c')
-            [void]$report.Add($match.Trim())
-            [void]$report.Add('```')
-            [void]$report.Add('')
-        }
-        else {
-            [void]$report.Add("### $name : absent")
-            [void]$report.Add('')
-        }
+    [void]$report.Add('### typedefs without braces (aliases and function pointers)')
+    [void]$report.Add('```c')
+    foreach ($line in (Get-SimpleTypedefs -Text $text)) {
+        [void]$report.Add($line)
     }
+    [void]$report.Add('```')
+    [void]$report.Add('')
 
     [void]$report.Add('### helper prototypes offered by the port')
     [void]$report.Add('```c')
