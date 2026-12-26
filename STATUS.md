@@ -19,7 +19,7 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 
 | # | Bloc | Documenté | Code | Compilé en CI | Testé sur le Chromebook | Ce qui bloque en premier |
 |---|---|---|---|---|---|---|
-| 1 | eMMC (MSDC) | oui — `emmc/docs.md` + `drivers/emmc/docs.md` | diagnostic lecture seule, `emmc/msdc.c` | **oui** (run 51983456919) | non | pas de description ACPI ; pilote volontairement limité à la lecture |
+| 1 | eMMC (MSDC) | oui — `emmc/docs.md` + `drivers/emmc/docs.md` + **cadre de bus `sdport` tranché** dans `emmc/bus-driver-choice.md` ; **PIO documenté** (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`), seconde fenêtre de registres facultative | diagnostic lecture seule, `emmc/msdc.c` ; miniport `sdport` décidé, pas écrit | **oui** (run 51983456919) | non | la description ACPI ; puis les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
 | 2 | USB, PHY, USB-C | oui — `drivers/usb/docs.md` | aucun | — | non | contrôleur Type-C non documenté (ni adresse ni IRQ) |
 | 3 | Horloges et alimentations | oui — `drivers/clocks-power/docs.md` | aucun (et aucun n'est utile) | — | non | rôle du firmware, pas d'un pilote Windows |
 | 4 | GPIO et broches | oui — `drivers/gpio/docs.md` | aucun | — | non | offsets de registre par fonction inconnus |
@@ -43,16 +43,52 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 
 ## L'ordre qui aurait du sens (différent de l'ordre demandé)
 
-L'ordre 1 → 14 est un ordre de préparation documentaire. Pour un vrai portage,
-la dépendance impose autre chose, et le tableau « Ce qui bloque » le montre :
+L'ordre 1 → 14 est un ordre de **préparation documentaire**. Pour un vrai
+portage, il faut distinguer deux questions différentes — c'est là que la
+première version de ce tableau se trompait en mettant le Wi-Fi avant l'USB.
+
+### Question A — que faut-il **obtenir** d'abord, pour avoir un Windows utilisable ?
 
 1. **firmware** : sans description ACPI du matériel, aucun pilote Windows ne
-   sera instancié, quel qu'il soit. C'est le préalable non négociable.
-2. **bloc 10 (Wi-Fi)** : sans réseau, rien ne s'installe.
-3. **bloc 2 (USB)** : clavier/souris externes et clés USB pour installer.
-4. **bloc 7 (EC)** : batterie, charge, extinction propre.
-5. **bloc 1 (eMMC)** : installation sur le stockage interne.
+   sera instancié, quel qu'il soit. Préalable non négociable.
+2. **bloc 2 (USB / xHCI)** : c'est le seul chemin pour **installer** Windows
+   (démarrage du support d'installation en USB). Il est aussi le moins coûteux :
+   `xhci.sys` est inbox, seul le « glue » MediaTek (IPPC, PHY, réveil) manque.
+3. **bloc 1 (eMMC)** : **avant le Wi-Fi et avant l'EC**, parce que sans lui
+   l'installation est **impossible** : Windows n'a nulle part où s'installer.
+   Une clé USB ne remplace pas le stockage interne (pas de Windows To Go sur
+   cette plateforme, et rien ne survivrait au retrait de la clé). C'est aussi le
+   seul bloc dont le cadre soit tranché (`sdport`) et le seul déjà outillé
+   (compilation, signature, CI), donc celui dont le code peut réellement
+   exister : le mettre après le réseau serait attendre un prétexte.
+4. **bloc 10 (Wi-Fi)** : sans réseau, rien d'autre ne s'installe — mais **après**
+   l'USB et l'eMMC, car :
+   - pour installer le pilote Wi-Fi, il faut déjà démarrer l'installateur (USB) ;
+   - il faut aussi une cible d'installation (eMMC) ;
+   - le module Wi-Fi ne dépend **pas** du travail USB : il est sur **PCIe**
+     (`mt7925e`), et son Bluetooth USB n'est pas nécessaire pour installer.
+     L'ancienne formulation « le Wi-Fi avant l'USB » confondait « pas de réseau,
+     rien ne s'installe » avec une dépendance matérielle, qui n'existe pas.
+5. **bloc 7 (EC)** : batterie, charge, extinction propre — utile au quotidien,
+   mais on peut installer Windows sans savoir lire la batterie.
 6. le reste (affichage, audio, etc.) après.
+
+### Question B — dans quel ordre **écrire** du code ?
+
+1. **bloc 1 (eMMC)** : c'est le seul bloc dont le cadre soit tranché
+   (`sdport`, voir `emmc/bus-driver-choice.md`) et le seul déjà outillé
+   (compilation, signature, CI). Les deux réserves de la première analyse sont
+   levées — le PIO est documenté (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`) et la
+   seconde fenêtre de registres est facultative (`PAD_TUNE0 0xf0` fait le même
+   travail). Premier jalon : **PIO en lecture**, puis le DMA.
+2. **bloc 7 (EC)**, puis **bloc 8 (écran)** et **bloc 9 (audio)** : ce sont les
+   blocs dont on connaît le plus de choses utiles (`mt8189-reg.h` pour l'audio,
+   le protocole ChromeOS EC pour la batterie).
+3. **blocs 12 à 14 (IOMMU, vidéo, GPU)** : hors de portée à court terme, et sans
+   eux Windows fonctionne (plus lentement).
+
+Le Wi-Fi (bloc 10) n'apparaît pas dans la question B : il n'y a **rien à
+écrire** si le pilote du fabricant fonctionne.
 
 ## Ce que ce dépôt ne prétend pas
 

@@ -41,3 +41,11 @@ Horloges (bloc 3), broches (bloc 4), alimentation `vmmc`/`vqmmc` par le PMIC
 Squelette existant, en lecture seule. La suite (écriture, DMA, démarrage de
 Windows dessus) reste dans `emmc/roadmap.md`, et n'a de sens qu'une fois le
 reste du système capable de décrire le matériel.
+
+**Cadre choisi pour la suite** : un miniport **`sdport`**, pas `Storport`.
+L'analyse complète (16 fonctions du contrat, 11 opérations de bus, correspondance
+avec `mtk-sd.c`, incompatibilités, réserves) est dans
+[`../../emmc/bus-driver-choice.md`](../../emmc/bus-driver-choice.md). Les deux
+réserves de la première version y sont **levées** : le PIO existe et est
+documenté (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`), et la seconde fenêtre de
+registres est facultative.
