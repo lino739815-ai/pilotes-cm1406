@@ -1,0 +1,12 @@
+# Build output of the Visual Studio / WDK projects.
+build/
+ARM64/
+ARM/
+x64/
+Debug/
+Release/
+*.user
+*.suo
+.vs/
+*.vcxproj.user
+*.log

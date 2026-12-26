@@ -1,0 +1,103 @@
+name: emmc driver (WDK, ARM64)
+
+# Builds emmc/msdc.vcxproj (KMDF, ARM64) with the Windows Driver Kit.
+#
+# Evidence policy of this repository: a green run here means "the compiler and
+# the linker accepted it". It does not mean the driver loads, matches the device
+# or reads anything sensible on a CM1406. Those are separate steps, see
+# emmc/roadmap.md.
+#
+# Note on the runner: the windows-2022 image ships the WDK (Windows Driver Kit)
+# and the Visual Studio WDK extension. That is why no installation step is
+# needed here.
+# https://github.com/actions/runner-images/blob/main/images/windows/Windows2022-Readme.md
+
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'emmc/**'
+      - '.github/workflows/emmc-driver-wdk.yml'
+  pull_request:
+    paths:
+      - 'emmc/**'
+      - '.github/workflows/emmc-driver-wdk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: msdc.sys (Release, ARM64)
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Show the toolchain that will be used
+        shell: pwsh
+        run: |
+          $kits = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
+          Write-Host "Windows Kits: $kits"
+          if (Test-Path "$kits\Include") {
+            Get-ChildItem "$kits\Include" | Select-Object -ExpandProperty Name | ForEach-Object { Write-Host "  SDK/WDK headers: $_" }
+          } else {
+            Write-Host "  no Include directory: is the WDK installed?" -ForegroundColor Yellow
+          }
+          if (Test-Path "$kits\bin") {
+            Get-ChildItem "$kits\bin" | Select-Object -ExpandProperty Name | ForEach-Object { Write-Host "  WDK tools: $_" }
+          }
+          Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\2022' -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty Name | ForEach-Object { Write-Host "  Visual Studio: $_" }
+          Write-Host "msbuild: $((Get-Command msbuild -ErrorAction SilentlyContinue).Source)"
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build (KMDF, ARM64, Release)
+        shell: pwsh
+        run: |
+          # SignMode=Off: there is no certificate in CI, and an unsigned build is
+          # enough to know whether the source compiles.
+          msbuild emmc\msdc.sln `
+            /p:Configuration=Release `
+            /p:Platform=ARM64 `
+            /p:SignMode=Off `
+            /m `
+            /v:normal
+          if ($LASTEXITCODE -ne 0) { throw "msbuild failed with exit code $LASTEXITCODE" }
+
+      - name: Check that the build produced what we expect
+        shell: pwsh
+        run: |
+          $out = 'emmc\build\ARM64\Release'
+          if (-not (Test-Path $out)) { throw "output directory $out does not exist" }
+          Get-ChildItem -Recurse $out | ForEach-Object { Write-Host ("{0,10}  {1}" -f $_.Length, $_.FullName) }
+          foreach ($f in @('msdc.sys')) {
+            if (-not (Test-Path (Join-Path $out $f))) { throw "$f was not produced" }
+          }
+          $logs = Get-ChildItem -Recurse emmc\build -Filter *.log -ErrorAction SilentlyContinue
+          foreach ($l in $logs) {
+            Write-Host "----- $($l.FullName)"
+            Get-Content $l.FullName
+          }
+
+      - name: Check the INF (informational, does not fail the build yet)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
+            -Recurse -Filter infverif.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x86\\' } | Select-Object -First 1
+          if (-not $infverif) { Write-Host "infverif.exe not found"; exit 0 }
+          & $infverif.FullName /w emmc\msdc.inf
+
+      - name: Upload the build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: msdc-arm64-release
+          path: |
+            emmc/build/ARM64/Release/**
+          if-no-files-found: error

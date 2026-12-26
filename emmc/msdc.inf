@@ -1,0 +1,64 @@
+; msdc.inf - MT8189 eMMC controller (MSDC0), stage 1 diagnostic driver.
+;
+; READ THE NOTES BELOW BEFORE INSTALLING.
+;
+; * The hardware ID ACPI\CMWN0001 was given with the first draft of this file.
+;   It has NOT been checked against the ACPI tables of a CM1406: nobody has read
+;   the _HID of the eMMC node out of the machine yet. Until that is done the
+;   package may simply never match the device. See emmc/docs.md, "Ce qui reste
+;   a verifier". Do not treat a silent "no match" as a driver bug.
+; * The driver is read-only: it maps the register window and prints what it
+;   reads. It never sends a command to the card and never writes a register.
+; * Nothing in this repository has been installed or run on a CM1406 yet.
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %Provider%
+CatalogFile = msdc.cat
+DriverVer   = 12/26/2026,0.1.0.0
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %Disk%
+
+[SourceDisksFiles]
+msdc.sys = 1
+
+[Manufacturer]
+%Provider% = Models,NTARM64
+
+[Models.NTARM64]
+%Device% = Msdc, ACPI\CMWN0001
+
+[Msdc.NT]
+CopyFiles = CopySys
+
+[CopySys]
+msdc.sys
+
+[Msdc.NT.Services]
+AddService = msdc, 0x00000002, Service
+
+[Service]
+DisplayName   = %ServiceDesc%
+ServiceType   = 1
+StartType     = 3
+ErrorControl  = 1
+ServiceBinary = %13%\msdc.sys
+
+[Msdc.NT.Wdf]
+KmdfService = msdc, Wdf
+
+[Wdf]
+KmdfLibraryVersion = $KMDFVERSION$
+
+[Strings]
+Provider    = "CM1406 Windows"
+Disk        = "MSDC driver"
+Device      = "MT8189 eMMC controller (diagnostic)"
+ServiceDesc = "MT8189 MSDC eMMC controller (read-only diagnostic)"
