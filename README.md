@@ -19,9 +19,19 @@ Le dépôt principal — chaîne de démarrage, chargeur, restauration — vit a
 
 ## État, sans embellissement
 
-- Le pilote **n'a jamais été chargé ni exécuté sur la machine**. Il n'a même pas
-  encore été compilé au moment où ces lignes sont écrites : le résultat de la CI
-  est la seule preuve de compilation, et il est visible dans l'onglet *Actions*.
+**Ce qui est prouvé.** Le pilote compile et se lie pour ARM64 : workflow
+`emmc driver (WDK, ARM64)`, conclusion `success`, `0 Error(s)` / `0 Warning(s)`
+en `/W4`, sortie `msdc.sys` (+ `msdc.inf`, `msdc.cat`). Voir l'onglet *Actions*
+et l'artefact `msdc-arm64-release`. Trois corrections ont été nécessaires pour
+y arriver, toutes visibles dans l'historique : MSBuild 64 bits (le WDK 26100 ne
+fournit plus `x86\InfVerif.dll`), décoration TargetOSVersion sur la section
+modèles (InfVerif erreur 1199, à cause de `DIRID 13`), et `SignMode=Off` en CI
+(aucun certificat).
+
+**Ce qui n'est pas prouvé.** Le pilote **n'a jamais été chargé ni exécuté sur la
+machine**. Il n'a jamais lu un seul registre du contrôleur réel, jamais été
+associé au périphérique (`ACPI\CMWN0001` n'est pas vérifié), et il ne prouve
+rien sur le fonctionnement de l'eMMC.
 - Il est **en lecture seule** : il mappe la fenêtre de registres du contrôleur,
   journalise ce qu'il lit, et n'écrit **aucun** registre, n'envoie **aucune**
   commande à la carte.

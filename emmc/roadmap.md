@@ -23,11 +23,15 @@ démarrage et une image de récupération.
 
 | élément | état |
 |---|---|
-| `emmc/msdc.c` : mappe les fenêtres mémoire, journalise registres + IRQ ACPI | écrit, **jamais exécuté** |
-| `emmc/msdc.inf` : identifiant matériel `ACPI\CMWN0001` | écrit, **identifiant non vérifié** (docs.md §8.1) |
-| projet VS KMDF ARM64 (`msdc.vcxproj`, `msdc.sln`) | écrit |
-| workflow CI WDK ARM64 | écrit |
+| `emmc/msdc.c` : mappe les fenêtres mémoire, journalise registres + IRQ ACPI | **compile et se lie** (CI `success`, `0 Warning(s)` en `/W4`) ; **jamais exécuté** |
+| `emmc/msdc.inf` : identifiant matériel `ACPI\CMWN0001` | passe InfVerif et produit `msdc.cat` ; **identifiant matériel non vérifié** (docs.md §8.1) |
+| projet VS KMDF ARM64 (`msdc.vcxproj`, `msdc.sln`) | construit par la CI, `KMDF 1.15`, `msdc.sys` en sortie |
+| workflow CI WDK ARM64 | vert |
 | adresses / IRQ / horloges / alimentations / broches | `docs.md`, avec 8 points « à vérifier » |
+
+Ce tableau est la seule chose que la CI permet d'affirmer. Tout le reste
+(chargement, association au périphérique, lectures de registres, protocole MMC)
+reste à prouver sur la machine.
 
 ## 2. Étape 0 — canal de preuve (à faire avant tout le reste)
 

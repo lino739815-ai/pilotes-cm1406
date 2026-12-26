@@ -82,7 +82,10 @@ jobs:
             /v:normal 2>&1 | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
 
-          $interesting = Select-String -Path $log -Pattern 'error|warning' -CaseSensitive:$false
+          # Only real diagnostics, not the "0 Error(s)" summary or /ERRORREPORT
+          # switches that appear in the echoed command lines.
+          $interesting = Select-String -Path $log -Pattern '(^|\s)error\s*(:|[0-9]|MSB|LNK|C[0-9])','(^|\s)warning\s*(:|[0-9]|MSB|LNK|C[0-9])' -CaseSensitive:$false |
+            Where-Object { $_.Line -notmatch 'Error\(s\)|Warning\(s\)' }
           foreach ($line in ($interesting | Select-Object -First 40)) {
             $text = $line.Line.Trim()
             if ($text -match 'error') { Write-Host "::error::$text" } else { Write-Host "::warning::$text" }
@@ -99,7 +102,12 @@ jobs:
         run: |
           $out = 'emmc\build\ARM64\Release'
           if (-not (Test-Path $out)) { throw "output directory $out does not exist" }
-          Get-ChildItem -Recurse $out | ForEach-Object { Write-Host ("{0,10}  {1}" -f $_.Length, $_.FullName) }
+          Get-ChildItem -Recurse $out | ForEach-Object {
+            Write-Host ("{0,10}  {1}" -f $_.Length, $_.FullName)
+            # Also emitted as an annotation, so the file list is readable from
+            # the pull request without downloading the job log.
+            Write-Host "::notice::$($_.Name) - $($_.Length) bytes"
+          }
           foreach ($f in @('msdc.sys')) {
             if (-not (Test-Path (Join-Path $out $f))) { throw "$f was not produced" }
           }
