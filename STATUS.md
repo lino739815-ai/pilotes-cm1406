@@ -19,7 +19,7 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 
 | # | Bloc | Documenté | Code | Compilé en CI | Testé sur le Chromebook | Ce qui bloque en premier |
 |---|---|---|---|---|---|---|
-| 1 | eMMC (MSDC) | oui — `emmc/docs.md`, `drivers/emmc/docs.md`, **cadre `sdport`** (`emmc/bus-driver-choice.md`) et **contrat lu dans le WDK** (`emmc/sdport-contract.md`) | diagnostic KMDF lecture seule (`emmc/msdc.c`) **et** squelette de miniport `sdport` (`sdport-miniport/`) : compile, **ne lit ni n'écrit aucun registre**, ne fait donc rien | **oui** (diagnostic) et **oui** (squelette, workflow `sdport miniport skeleton`) | non | la description ACPI ; puis le PIO réel, le DMA, et les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
+| 1 | eMMC (MSDC) | oui — `emmc/docs.md`, `drivers/emmc/docs.md`, **cadre `sdport`** (`emmc/bus-driver-choice.md`) et **contrat lu dans le WDK** (`emmc/sdport-contract.md`) | diagnostic KMDF lecture seule (`emmc/msdc.c`) **et** squelette de miniport `sdport` (`sdport-miniport/`) : compile, **ne lit ni n'écrit aucun registre**, ne fait donc rien | **oui** (diagnostic) et **oui** (squelette : workflow `sdport miniport skeleton`, run 51989267843 vert — `msdcport.sys`, 5 632 octets) | non | la description ACPI ; puis le PIO réel, le DMA, et les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
 | 2 | USB, PHY, USB-C | oui — `drivers/usb/docs.md` | aucun | — | non | contrôleur Type-C non documenté (ni adresse ni IRQ) |
 | 3 | Horloges et alimentations | oui — `drivers/clocks-power/docs.md` | aucun (et aucun n'est utile) | — | non | rôle du firmware, pas d'un pilote Windows |
 | 4 | GPIO et broches | oui — `drivers/gpio/docs.md` | aucun | — | non | offsets de registre par fonction inconnus |
@@ -85,6 +85,12 @@ première version de ce tableau se trompait en mettant le Wi-Fi avant l'USB.
    travail) et le contrat `sdport` est lu dans le WDK. Un squelette de miniport
    existe donc déjà : il compile, il ne touche à rien. Premier jalon de code
    réel : **PIO en lecture** (capacités + `IssueRequest`), puis le DMA.
+
+   Une réserve est apparue en compilant : `ApiValidator` refuse
+   `sdport.sys!SdPortInitialize`, DDI absente de `UniversalDDIs\arm64`. Un
+   miniport `sdport` n'est **pas un pilote Universel** ; la question de la
+   signature (voie non-Universelle) reste ouverte, voir
+   `emmc/sdport-contract.md` § 5.
 2. **bloc 7 (EC)**, puis **bloc 8 (écran)** et **bloc 9 (audio)** : ce sont les
    blocs dont on connaît le plus de choses utiles (`mt8189-reg.h` pour l'audio,
    le protocole ChromeOS EC pour la batterie).

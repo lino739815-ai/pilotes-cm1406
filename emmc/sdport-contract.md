@@ -139,12 +139,23 @@ fonctionnera pas. C'est écrit dans le fichier, dans l'INF et dans `STATUS.md`.
 
 ## 5. Ce qui reste à vérifier
 
+État au 2026-12-26 : le squelette compile (ARM64, WDK 10.0.26100.0, workflow
+`sdport miniport skeleton`), et son unique test est un test de compilation —
+il n'a jamais été chargé sur la machine.
+
 1. **La valeur attendue de `SpecVersion`** par `sdport.sys` pour ce contrôleur.
 2. **Ce que fait le port quand un miniport n'annonce aucune capacité** :
    échec propre du démarrage, ou boucle d'erreurs ? Nous ne le saurons qu'en
    chargeant le squelette — ce qui n'a jamais été fait.
-3. **La signature WHQL** éventuellement exigée pour un miniport tiers : seul
-   point qui pourrait arrêter le travail.
+3. **La signature WHQL** éventuellement exigée pour un miniport tiers. Un fait
+   nouveau, appris en compilant le squelette : `ApiValidator` refuse
+   `sdport.sys!SdPortInitialize` (« unsupported API call ») parce que cette DDI
+   ne figure **pas** dans `UniversalDDIs\arm64\UniversalDDIs.xml`. Un miniport
+   `sdport` n'est donc **pas un pilote Universel** — ce n'est pas un défaut du
+   squelette, c'est le contrat lui-même. Conséquence pratique : la validation
+   ApiValidator est désactivée dans le projet, avec cette justification écrite
+   dans le `.vcxproj`, et la question de la signature reste ouverte (un pilote
+   non-Universel se signe, mais pas par la voie « Universal »).
 
 ## 6. Reproduire la lecture
 
