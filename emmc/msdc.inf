@@ -30,9 +30,14 @@ DefaultDestDir = 13
 msdc.sys = 1
 
 [Manufacturer]
-%Provider% = Models,NTARM64
+; The models section is decorated with the oldest OS version that supports the
+; "DIRID 13" destination used below. Without that decoration InfVerif stops the
+; build with error 1199 ("The syntax 'DIRID 13 (CopyFiles)' was introduced in OS
+; version 10.0.16299 ... should be restricted ... using a TargetOSVersion
+; decoration").
+%Provider% = Models,NTARM64.10.0...16299
 
-[Models.NTARM64]
+[Models.NTARM64.10.0...16299]
 %Device% = Msdc, ACPI\CMWN0001
 
 [Msdc.NT]
