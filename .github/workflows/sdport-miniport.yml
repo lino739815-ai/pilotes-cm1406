@@ -164,9 +164,12 @@ jobs:
         # fails on real problems (it caught DIRID 13/1322 and the missing
         # TargetOSVersion decoration/1199). This extra call exists to make the
         # remaining remarks readable as annotations; it must not fail the job.
-        continue-on-error: true
         shell: pwsh
         run: |
+          # Redirecting a native command's stderr under ErrorActionPreference =
+          # 'Stop' turns it into a terminating error (seen on the eMMC workflow
+          # too): relax it for this informational call only.
+          $ErrorActionPreference = 'Continue'
           $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
             -Recurse -Filter infverif.exe -ErrorAction SilentlyContinue |
             Select-Object -First 1
