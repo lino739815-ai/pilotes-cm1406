@@ -13,21 +13,32 @@
 
 | Élément | Base | Source |
 |---|---|---|
-| `mmsys` (config multimédia) | `0x14000000` | U1 |
-| `mutex0` | `0x14001000` | U1 |
-| `disp_ovl0_4l` / `disp_ovl1_4l` (mélangeurs) | `0x14002000` / `0x14003000` | U1 |
-| `disp_rdma0` / `disp_rdma1` | `0x14006000` / `0x14007000` | U1 |
-| `dsi0` | `0x14016000` | U1 |
-| `disp_dvo0` | `0x14017000` | U1 |
-| `mipi_tx_config0` (PHY DSI) | `0x11b40000` | U1 |
-| `disp_pwm0` / `disp_pwm1` (rétroéclairage) | `0x1100e000` / `0x1100f000` | U1 |
-| `edp_tx` | `0x11b72000` | U1 |
-| `edp_phy` | `0x11e10000` | U1 |
-| `smi_larb0` / `smi_larb1` (IOMMU locaux) | `0x1401c000` / `0x1401d000` | U1 |
-| `smi_disp_common` | `0x1e801000` | U1 |
+| `mmsys` (config multimédia) | `0x14000000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `mutex0` | `0x14001000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `disp_ovl0_4l` / `disp_ovl1_4l` (mélangeurs) | `0x14002000` / `0x14003000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `disp_rdma0` / `disp_rdma1` | `0x14006000` / `0x14007000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `dsi0` | `0x14016000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `disp_dvo0` | `0x14017000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `mipi_tx_config0` (PHY DSI) | `0x11b40000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `disp_pwm0` / `disp_pwm1` (rétroéclairage) | `0x1100e000` / `0x1100f000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `edp_tx` | `0x11b72000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `edp_phy` | `0x11e10000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `smi_larb0` / `smi_larb1` (IOMMU locaux) | `0x1401c000` / `0x1401d000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
+| `smi_disp_common` | `0x1e801000` | **à vérifier** : absente du fichier U1 épinglé (AUDIT.md A-04) |
 | Pont HDMI externe | `ite-it61620`, alimenté par `mt6359_vpa_buck_reg` à 1,0 V | P1, P2 |
 | Sortie USB-C DisplayPort | `dp_tx`, réglages PHY par défaut sur le CM1406 | P1 |
 | Interruptions (dsi0, ovl, rdma, dpi) | **à vérifier** : absentes de nos sources | — |
+
+**Correction du 2026-12-27 (audit).** Ces adresses étaient attribuées à **U1**,
+le `mt8189.dtsi` de U-Boot épinglé dans ce dépôt. Vérification faite : ce
+fichier ne contient **aucun** nœud `mmsys`, `mutex`, `ovl`, `rdma`, `dsi`, `dpm`,
+`edp`, `smi` ou `pwm` — les seules adresses de la zone multimédia qu'il porte
+sont `clock-controller@14000000` et `mminfra@1e800000`. Les valeurs ci-dessus
+sont donc **non attribuées** : elles ne sont pas démenties, elles n'ont pas de
+source nommée dans ce dépôt. À retrouver (device tree de plateforme MediaTek)
+avant tout usage. Les 11 fenêtres concernées : `mutex0`, `ovl0/1`, `rdma0/1`,
+`dsi0`, `dvo0`, `mipi_tx_config0`, `disp_pwm0/1`, `edp_tx`, `edp_phy`,
+`smi_larb0/1`, `smi_disp_common`.
 
 ## 3. Registres
 

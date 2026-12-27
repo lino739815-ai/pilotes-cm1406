@@ -14,7 +14,7 @@
 |---|---|---|
 | GPU | Mali-G57 (architecture Valhall, 10e génération) | P2 (nom du GPU), LM `panthor` |
 | Base du GPU (`mfg`) | **à vérifier** : le nœud existe dans `mt8189.dtsi` de plateforme, absent du fichier U1 | — |
-| Domaine d'alimentation | via `scpsys@1c001000` (bloc 13) | U1 |
+| Domaine d'alimentation | via `scpsys@1c001000` (bloc 13) | **à vérifier** : `scpsys` n'est pas dans le fichier U1 épinglé (AUDIT.md A-03) |
 | Tensions | `buck_vgpu11` (400 000 – 1 193 750 µV) et `buck_vgpu12` côté PMIC | LM `mt6359-regulator.c` |
 | Fréquences OPP | **à vérifier** | — |
 | Zones thermiques | `gpu0`, `gpu1` font partie des 18 zones du CM1406 | P1 |

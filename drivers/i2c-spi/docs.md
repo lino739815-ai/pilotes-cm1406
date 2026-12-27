@@ -18,7 +18,8 @@
 | SPI de la mémoire de démarrage | `spi@11018000`, `nor_flash` | U1 |
 | SPI cité par les scripts permux | `/soc/spi@11010800` (numéro de bus **à vérifier**) | P2 (`scripts/`) |
 | Autres bus I2C (clavier, touchpad) | existent (P1 mentionne `i2c4`, `i2c7`), adresses **à vérifier** | P1 |
-| Interruptions des contrôleurs I2C/SPI | **à vérifier** : aucune de nos sources ne les donne | — |
+| Interruption du contrôleur **SPI-NOR** | `GIC_SPI 390` haut niveau | **U1** (`nor_flash: spi@11018000`, `interrupts = <GIC_SPI 390 ...>`) — cette ligne disait « aucune de nos sources », c'était faux pour ce nœud ; corrigé le 2026-12-27 (AUDIT.md A-06) |
+| Interruptions des autres contrôleurs I2C/SPI | **à vérifier** : U1 ne contient aucun nœud `i2c@…` ni `spi@…` de bus général, seulement le SPI-NOR | — |
 
 ## 3. Registres
 

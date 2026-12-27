@@ -18,7 +18,7 @@
 | Bases LVTS (AP et MCU) | **à vérifier** : absentes de nos sources | — |
 | Interruptions LVTS | **à vérifier** | — |
 | Capacité des cœurs (ordonnanceur) | cœurs « petits » à `358` au lieu de `282` : la valeur du dtsi générique déplace le travail trop tôt vers les gros cœurs | P1 |
-| Domaines d'alimentation | `scpsys@1c001000` (+ `spm`) : `MT8189_POWER_DOMAIN_SSUSB` cité par U1 | U1 |
+| Domaines d'alimentation | `scpsys@1c001000` (+ `spm`) | **à vérifier** : ni `1c001000` ni `MT8189_POWER_DOMAIN_SSUSB` n'apparaissent dans le fichier U1 épinglé (revérifié le 2026-12-27, AUDIT.md A-03) |
 
 ## 3. Registres
 

@@ -110,6 +110,17 @@ function Test-Administrator {
 # SÉCURITÉ — ces contrôles ne se contournent pas
 # --------------------------------------------------------------------------
 
+# The safety checks below use the Storage module (Get-Volume, Get-Partition,
+# Get-Disk). Without it the first call dies with a CommandNotFoundException in
+# the middle of the guard rails, which reads like a broken guard. Say it plainly
+# instead (audit A-17).
+foreach ($applet in @('Get-Volume', 'Get-Partition', 'Get-Disk')) {
+    if (-not (Get-Command $applet -ErrorAction SilentlyContinue)) {
+        throw ("refus : la commande '$applet' est absente de cette session (module Storage non charge ?). " +
+               "Les garde-fous de ce script en dependent : lancez-le depuis une session Windows PowerShell complete.")
+    }
+}
+
 $targetLetter = $DriveLetter.ToUpperInvariant()
 $targetDrive = $targetLetter + ':'
 $systemDrive = $env:SystemDrive.ToUpperInvariant()

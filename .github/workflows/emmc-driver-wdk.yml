@@ -58,6 +58,17 @@ jobs:
             Select-Object -ExpandProperty Name | ForEach-Object { Write-Host "  Visual Studio: $_" }
           Write-Host "msbuild: $((Get-Command msbuild -ErrorAction SilentlyContinue).Source)"
 
+      - name: Guard, the diagnostic must stay read-only
+        shell: pwsh
+        run: |
+          # msdc.c is described everywhere as "read only": it maps the register
+          # window and prints what it reads. Until now that promise was only a
+          # comment. tools/check-readonly.ps1 turns it into a check: it strips
+          # comments (the source names the forbidden primitives in order to say
+          # it does not use them), scans the code, and proves it can fail by
+          # scanning a throw-away line that does contain a write.
+          ./tools/check-readonly.ps1 -Path emmc
+
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
         with:

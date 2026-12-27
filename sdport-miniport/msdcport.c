@@ -236,15 +236,22 @@ MsdcPortGetResponse(
     _In_ PSDPORT_COMMAND Command,
     _Out_ PVOID ResponseBuffer
     )
-/*  Aucune commande n'ayant ete envoyee, il n'y a pas de reponse. On remet le
-    tampon a zero pour ne pas laisser de memoire non initialisee au port
-    (16 octets : une reponse R2 est la plus longue du contrat). */
+/*  Aucune commande n'ayant ete envoyee, il n'y a pas de reponse : on remet le
+    tampon a zero pour ne pas laisser de memoire non initialisee au port.
+
+    UN SEUL mot (4 octets), jamais plus. Le tampon fait 16 octets pour une
+    reponse R2 (le cas le plus long du contrat, et le seul) et 4 octets pour
+    toutes les autres. Ecrire 16 octets sans regarder le type de reponse
+    deborderait le tampon sur toute commande R1/R3/R4/R5/R6 - un depassement de
+    pool dans la pile du port, ce qui est exactement le genre de faute qu'un
+    squelette ne doit pas introduire. Un vrai miniport lira SDC_RESP0..3 et
+    copiera la taille exacte demandee par Command->ResponseType. */
 {
     UNREFERENCED_PARAMETER(PrivateExtension);
     UNREFERENCED_PARAMETER(Command);
 
     if (ResponseBuffer != NULL) {
-        RtlZeroMemory(ResponseBuffer, 4 * sizeof(ULONG));
+        RtlZeroMemory(ResponseBuffer, sizeof(ULONG));
     }
 }
 

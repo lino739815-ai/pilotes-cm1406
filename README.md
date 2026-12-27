@@ -19,6 +19,7 @@ Le dépôt principal — chaîne de démarrage, chargeur, restauration — vit a
 | `tools/sign-driver.ps1` | certificat de test jetable, signature de `msdc.sys`, `inf2cat`, signature de `msdc.cat` |
 | `tools/inject-driver.ps1` | injection dans `boot.wim` / `install.wim` d'une clé et `testsigning` dans le BCD de la clé |
 | `emmc/integration.md` | comment amener le pilote à une machine de test : prérequis, étapes, limites |
+| `AUDIT.md` | audit du 2026-12-27 : chaque valeur revérifiée dans sa source, fautes de code, contradictions, et ce qui en a été corrigé |
 | `emmc/loader-questions.md` | le message à envoyer au chargeur de démarrage (amorçage USB, canal de traces, tables ACPI, horloges et alimentations de l'eMMC), et ce que chaque réponse débloque |
 | `emmc/bus-driver-choice.md` | `sdport`, `Storport` ou autre ? comparaison du contrat `sdport` (16 fonctions, 11 opérations de bus) avec `mtk-sd.c`, incompatibilités, verdict et réserves |
 | `emmc/sdport-contract.md` | le contrat `sdport` lu dans le WDK : PIO seul possible, une seule fenêtre de registres déjà mappée, champs de `SDPORT_CAPABILITIES` |

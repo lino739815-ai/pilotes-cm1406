@@ -19,7 +19,7 @@ par des états de performance décrits par `_PSS`/`_CST`.
 | Contrôleur | Base | Taille | Rôle | Source |
 |---|---|---|---|---|
 | `topckgen` | `0x10000000` | `0x1000` | sélection des parents / diviseurs de haut niveau | U1 |
-| `infracfg_ao` | `0x10001000` | `0x1000` | portes d'horloge et réinitialisations de l'infrastructure | U1 |
+| `infracfg_ao` | `0x10001000` | `0x1000` | portes d'horloge et réinitialisations de l'infrastructure | **à vérifier** : cette adresse n'apparaît **pas** dans le fichier U1 épinglé (revérifié le 2026-12-27, AUDIT.md A-02) |
 | `apmixedsys` | `0x1000c000` | **à vérifier** | PLL (armpll, mainpll, mfgpll…) | U1 |
 | `pericfg_ao` | `0x11036000` | `0x1000` | périphériques : MSDC, USB, I2C, SPI | U1 |
 | `vlpcfg_ao` | `0x1c00c000` | **à vérifier** | domaine VLP (toujours allumé) | U1 |

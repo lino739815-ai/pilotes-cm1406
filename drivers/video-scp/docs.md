@@ -13,7 +13,7 @@
 | Élément | Base | Source |
 |---|---|---|
 | Décodeur vidéo (`video-decoder`) | `0x16000000` | P2 (`scripts/`) — **chiffre à vérifier** : il vient d'un script, pas d'un dtsi |
-| `scpsys` (contrôle de domaines d'alimentation) | `0x1c001000` (+ sous-nœud `spm`) | U1 |
+| `scpsys` (contrôle de domaines d'alimentation) | `0x1c001000` (+ sous-nœud `spm`) | **à vérifier** : absent du fichier U1 épinglé (AUDIT.md A-03) |
 | `vcodec`, `jpeg`, `mfg` (nœuds cités par le dtsi u-boot) | adresses **à vérifier** : présentes dans `mt8189.dtsi` de plateforme, absentes du fichier U1 | — |
 | Interruptions (vidéo, SCP) | **à vérifier** | — |
 | Firmware du SCP | binaire séparé, **non disponible** dans nos sources | — |

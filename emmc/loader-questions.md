@@ -35,9 +35,9 @@ amorcée, ni journal, ni périphérique reconnu.
 >   pas de ligne, format de pixel.
 >
 > **2. Canal de traces**
-> - Existe-t-il un **UART de debug** accessible sur cette machine (broche,
->   connecteur, ou sonde type Servo) ? Si oui : adresse de base, interruption,
->   vitesse, et si une table ACPI `DBG2` le décrit déjà.
+> - Le SoC décrit un `uart0` à **`0x11001000`** (interruption `SPI 397`) :
+>   est-il **câblé** sur cette machine, et sur quel connecteur ou broche ?
+>   Si oui : vitesse attendue, et une table ACPI `DBG2` le décrit-elle déjà ?
 > - À défaut, confirmez-vous que l'USB fonctionne assez tôt pour **KDNET**
 >   (débogage noyau par le réseau, carte USB-Ethernet) ?
 > - Sinon, quel autre canal proposez-vous ? Nous avons besoin de **un** canal,
@@ -57,8 +57,10 @@ amorcée, ni journal, ni périphérique reconnu.
 >   l'interruption **SPI 387** (niveau haut), donc côté Windows un GSI à
 >   confirmer (419 si la convention `SPI + 32` s'applique) ?
 > - Quelles **horloges** du contrôleur sont laissées actives au moment où l'OS
->   prend la main (sélection de source `topckgen`, portes `pericfg_ao`) ?
->   Quelle est la **fréquence** de la source `CLK_TOP_MSDC50_0_SEL` ?
+>   prend la main ? Les bases sont connues (`topckgen` `0x10000000`,
+>   `pericfg_ao` `0x11036000`) ; ce qui manque est le **bit de porte** de
+>   `CLK_PERAO_MSDC0`/`_H` dans `pericfg_ao`, et la **fréquence** de la source
+>   `CLK_TOP_MSDC50_0_SEL`.
 > - Quelles **alimentations** sont maintenues (`mt6359_vemc_1`, `mt6359_vufs`) ?
 >   Le chargeur peut-il garantir de **ne rien couper** sur MSDC0 avant le
 >   passage à Windows ?
