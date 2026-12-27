@@ -19,7 +19,7 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 
 | # | Bloc | Documenté | Code | Compilé en CI | Testé sur le Chromebook | Ce qui bloque en premier |
 |---|---|---|---|---|---|---|
-| 1 | eMMC (MSDC) | oui — `emmc/docs.md` + `drivers/emmc/docs.md` + **cadre de bus `sdport` tranché** dans `emmc/bus-driver-choice.md` ; **PIO documenté** (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`), seconde fenêtre de registres facultative | diagnostic lecture seule, `emmc/msdc.c` ; miniport `sdport` décidé, pas écrit | **oui** (run 51983456919) | non | la description ACPI ; puis les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
+| 1 | eMMC (MSDC) | oui — `emmc/docs.md`, `drivers/emmc/docs.md`, **cadre `sdport`** (`emmc/bus-driver-choice.md`) et **contrat lu dans le WDK** (`emmc/sdport-contract.md`) | diagnostic KMDF lecture seule (`emmc/msdc.c`) **et** squelette de miniport `sdport` (`sdport-miniport/`) : compile, **ne lit ni n'écrit aucun registre**, ne fait donc rien | **oui** (diagnostic) et **oui** (squelette : workflow `sdport miniport skeleton`, run 51989267843 vert — `msdcport.sys`, 5 632 octets) | non | la description ACPI ; puis le PIO réel, le DMA, et les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
 | 2 | USB, PHY, USB-C | oui — `drivers/usb/docs.md` | aucun | — | non | contrôleur Type-C non documenté (ni adresse ni IRQ) |
 | 3 | Horloges et alimentations | oui — `drivers/clocks-power/docs.md` | aucun (et aucun n'est utile) | — | non | rôle du firmware, pas d'un pilote Windows |
 | 4 | GPIO et broches | oui — `drivers/gpio/docs.md` | aucun | — | non | offsets de registre par fonction inconnus |
@@ -37,9 +37,95 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 ## Bilan chiffré, sans arrondi flatteur
 
 - **14 / 14** blocs documentés.
-- **1 / 14** avec du code compilé en CI (l'eMMC, en lecture seule).
+- **1 / 14** avec du code compilé en CI : l'eMMC, en deux morceaux — un
+  diagnostic KMDF en lecture seule, et un **squelette** de miniport `sdport`
+  qui ne fait rien (aucun accès registre, ni lecture ni écriture).
 - **0 / 14** testés sur le Chromebook.
 - **0** pilote capable de faire démarrer Windows sur cette machine.
+
+## Ce qui est compilé aujourd'hui (et ce que cela prouve)
+
+Deux binaires, tous deux **ARM64 Release**, construits par la CI avec le
+Windows Driver Kit 10.0.26100.0 (MSBuild hôte x64) :
+
+| Binaire | Projet | Taille (sortie de build) | CI |
+|---|---|---|---|
+| `emmc\msdc.sys` | KMDF, diagnostic en lecture seule | 14 336 octets (`msdc.inf` 2 059, `msdc.cat` 1 253) | workflow `emmc driver (WDK, ARM64)`, run 51989671342 : vert, paquet signé en test (`msdc.sys` 16 240 octets signé, certificat `CN=CM1406 pilot test signing (do not trust)`) |
+| `sdport-miniport\msdcport.sys` | WDM, miniport `sdport` squelette | 5 632 octets (`msdcport.inf` 2 579, `msdcport.cat` 1 288) | workflow `sdport miniport skeleton (WDK, ARM64)`, run 51989470080 : vert |
+
+Ce que la compilation prouve : le code compile en `/W4`, l'édition de liens
+trouve `sdport.lib` et ses DDIs, l'INF passe l'InfVerif du build, et — pour le
+squelette — une garde automatique confirme qu'**aucune primitive d'accès
+matériel** n'est apparue dans le code.
+
+Ce qu'elle ne prouve **pas** : qu'un des deux pilotes se charge, s'associe à un
+périphérique, ou lise un seul octet. Aucun n'a jamais été exécuté sur une
+CM1406. Le diagnostic KMDF lit des registres ; le squelette `sdport`, lui, ne
+touche à rien du tout.
+
+## Besoins côté chargeur
+
+Tout ce qui suit doit être fourni par l'équipe du **chargeur de démarrage**
+(coreboot / firmware UEFI de la machine), ou par une lecture sur la machine
+elle-même. **Rien de cette liste n'est vérifié** sauf mention contraire : c'est
+précisément ce qui manque pour que Windows démarre et voie l'eMMC.
+
+### 1. Démarrer Windows depuis USB
+
+| Besoin | État | Pourquoi c'est bloquant |
+|---|---|---|
+| Firmware capable d'amorcer un périphérique **USB externe** (mode développeur / `dev_boot_usb`, ou payload UEFI alternatif) | **à vérifier** | sans cela, rien de tout ce dépôt ne peut être testé sur la machine |
+| **Contrôleur USB fonctionnel sous WinPE** | **à vérifier** | c'est le bloc 2 : les quatre `xhci` du MT8189 ne sont peut-être pas ceux que le pilote xHCI de Windows sait piloter, et la PHY MediaTek n'a pas de pilote Windows connu ; si l'USB ne fonctionne pas dans WinPE, il n'y a ni clé, ni clavier, ni réseau |
+| Secure Boot désactivé, ou clé de test approuvée | **à vérifier** | le paquet est signé par un certificat de test (`CN=CM1406 pilot test signing`) |
+| Image WinPE **ARM64** avec le runtime KMDF attendu | **à vérifier** | les deux binaires lient contre KMDF 1.15 / WDM ; une image sans ce runtime ne chargera rien |
+| Un moyen de **voir** ce qui se passe (voir § 4) | **à vérifier** | un chargement réussi ne se distingue pas d'un chargement muet |
+
+### 2. Périphérique ACPI de l'eMMC
+
+| Élément | Valeur connue | Source | État |
+|---|---|---|---|
+| `_HID` / `_CID` du nœud eMMC | — | aucune | **à vérifier** : les deux valeurs utilisées dans ce dépôt (`ACPI\CMWN0001` dans `emmc/msdc.inf`, `ACPI\MTKMSDC0` dans le squelette) sont des **identifiants de travail**, jamais lus sur la machine |
+| Zone mémoire `_CRS` | `0x1123_0000`, longueur `0x1_0000` | U1 (`mt8189.dtsi`, `reg = <0 0x11230000 0 0x10000>`) ; corroboré par P2 | bonne pour le device tree, **à vérifier** dans l'ACPI réel |
+| Seconde fenêtre (« top ») | `0x11e7_0000` | U1 | facultative : le contrat `sdport` n'en fournit qu'une, et `PAD_TUNE0` (`0xf0`) fait le même travail |
+| Interruption | `GIC_SPI 387`, niveau haut → **GSI 419 déduit** (`387 + 32`) | U1 (`interrupts = <GIC_SPI 387 IRQ_TYPE_LEVEL_HIGH 0>`) | **à vérifier** : seul le `_CRS` du firmware fait foi |
+| Dépendances déclarées (`_DEP`, ressources d'horloge et d'alimentation) | — | aucune | **à vérifier** : si l'ACPI ne décrit pas les horloges/alimentations du contrôleur, Windows ne peut pas les activer (voir § 3) |
+
+Le pilote ne peut pas deviner ces valeurs : sans un nœud ACPI correct, le paquet
+ne s'associera jamais au périphérique, et ce ne sera pas un défaut du pilote.
+
+### 3. Horloges et alimentations actives
+
+| Besoin | Valeur connue | Source | État |
+|---|---|---|---|
+| Horloge source du contrôleur | `CLK_TOP_MSDC50_0_SEL` (`topckgen`) | U1 l.341 | nom connu ; **fréquence inconnue — à vérifier** (bloque le calcul du diviseur pour 400 kHz) |
+| Horloge de bus | `CLK_PERAO_MSDC0_H` (`pericfg_ao`) | U1 l.342 | nom connu ; adresses de base et bits de porte **à vérifier** |
+| Porte d'horloge de la source | `CLK_PERAO_MSDC0` (`pericfg_ao`) | U1 l.343 | idem : **à vérifier** |
+| Qui laisse ces horloges **actives** au moment où Windows prend la main | — | aucune source | **à vérifier, point le plus bloquant** : Windows n'a aucun pilote pour `topckgen`/`pericfg_ao` (bloc 3). Si le chargeur coupe MSDC0, aucun accès n'est possible |
+| Alimentation de la carte (vmmc) | `mt6359_vemc_1_ldo_reg` | P1 l.32 | nom connu ; tension et registres **à vérifier** (pas de datasheet MT6359) |
+| Alimentation d'E/S (vqmmc) | `mt6359_vufs_ldo_reg`, `regulator-always-on` | P1 l.33 et `mt8189-tarkin.dtsi` l.26-28 | déclarée toujours active sous Linux ; **à vérifier** au démarrage de Windows |
+| Domaine d'alimentation du contrôleur (SPM) | — | ni U1 ni P1 | **à vérifier** |
+| Broches (pinmux) MSDC0 | `pinctrl@10005000` | P2 (chemin de DTB) | **à vérifier** |
+
+Demande précise au chargeur : **laisser MSDC0 sous horloge et sous tension**
+(ne pas le mettre en veille, ne pas couper les LDO `vemc_1`/`vufs`), et fournir
+la fréquence de `CLK_TOP_MSDC50_0_SEL`.
+
+### 4. Canal de traces
+
+Sans canal de lecture, `DbgPrintEx` n'écrit **nulle part** : un pilote chargé et
+muet est indiscernable d'un pilote absent (`emmc/integration.md` § 7.6).
+
+| Piste | État | Remarque |
+|---|---|---|
+| Console série matérielle (UART de debug de la carte, ou sonde type Servo) | **à vérifier** | aucune preuve, dans nos sources, qu'un UART soit accessible sur cette machine ; c'est la piste la plus simple si elle existe |
+| Table ACPI `DBG2` décrivant un UART de debug | **à vérifier** | si le firmware en expose une, Windows la consomme directement pour le débogage noyau |
+| KDNET sur USB (carte USB-Ethernet) | **à vérifier** | dépend entièrement du § 1 : pas d'USB, pas de KDNET |
+| Écran (journal affiché par le pilote lui-même) | **à vérifier** | dépend du bloc 8 (écran) : inutilisable au démarrage |
+| `pstore` / `ramoops` | non applicable | mécanisme Linux ; Windows n'a pas d'équivalent sur cette plateforme |
+
+Demande précise au chargeur : **un seul canal suffit** — soit un UART de debug
+accessible et sa description (base, IRQ, vitesse), soit la confirmation que
+l'USB de la machine fonctionne dans WinPE (ce qui ouvre KDNET).
 
 ## L'ordre qui aurait du sens (différent de l'ordre demandé)
 
@@ -80,7 +166,15 @@ première version de ce tableau se trompait en mettant le Wi-Fi avant l'USB.
    (compilation, signature, CI). Les deux réserves de la première analyse sont
    levées — le PIO est documenté (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`) et la
    seconde fenêtre de registres est facultative (`PAD_TUNE0 0xf0` fait le même
-   travail). Premier jalon : **PIO en lecture**, puis le DMA.
+   travail) et le contrat `sdport` est lu dans le WDK. Un squelette de miniport
+   existe donc déjà : il compile, il ne touche à rien. Premier jalon de code
+   réel : **PIO en lecture** (capacités + `IssueRequest`), puis le DMA.
+
+   Une réserve est apparue en compilant : `ApiValidator` refuse
+   `sdport.sys!SdPortInitialize`, DDI absente de `UniversalDDIs\arm64`. Un
+   miniport `sdport` n'est **pas un pilote Universel** ; la question de la
+   signature (voie non-Universelle) reste ouverte, voir
+   `emmc/sdport-contract.md` § 5.
 2. **bloc 7 (EC)**, puis **bloc 8 (écran)** et **bloc 9 (audio)** : ce sont les
    blocs dont on connaît le plus de choses utiles (`mt8189-reg.h` pour l'audio,
    le protocole ChromeOS EC pour la batterie).

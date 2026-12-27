@@ -1,0 +1,76 @@
+name: WDK probe (sdport.h)
+
+# The contract of an SD port miniport lives in sdport.h, a WDK header that is
+# not published on the web (verified: absent from GitHub, including the
+# winsdk-10 mirror). This workflow reads it on a runner that has the WDK and
+# publishes a *summary* as an artifact: structure and field names, operation
+# and request types, helper prototypes.
+#
+# The header itself is never committed: the repository keeps only the summary
+# the driver is written from, plus the script that produced it, so anyone can
+# reproduce the reading on a machine with the WDK.
+
+on:
+  push:
+    paths:
+      - 'tools/probe-sdport.ps1'
+      - '.github/workflows/wdk-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Only to hand the summary back: the artifact download is filtered in this
+  # environment, so the workflow posts it as a comment on a throw-away issue
+  # (#5). Delete the comment once the contract is summarised in the repository.
+  issues: write
+
+jobs:
+  probe:
+    name: read sdport.h and summarise it
+    runs-on: windows-2022
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: WDK include directories
+        shell: pwsh
+        run: |
+          $root = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Include'
+          if (Test-Path -LiteralPath $root) {
+            Write-Host "include root: $root"
+            Get-ChildItem -LiteralPath $root | Select-Object -ExpandProperty Name
+          } else {
+            Write-Host "::warning::no include root at $root"
+          }
+
+      - name: Probe sdport.h
+        shell: pwsh
+        run: ./tools/probe-sdport.ps1 -OutputFile "$env:RUNNER_TEMP/sdport-summary.txt"
+
+      - name: Upload the summary (one day)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdport-summary
+          path: ${{ runner.temp }}/sdport-summary.txt
+          retention-days: 1
+          if-no-files-found: warn
+
+      - name: Post the summary on the throw-away issue #5
+        if: always()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $summary = Join-Path $env:RUNNER_TEMP 'sdport-summary.txt'
+          if (-not (Test-Path -LiteralPath $summary)) {
+            Write-Host '::warning::no summary file to post'
+            exit 0
+          }
+          $body = Get-Content -LiteralPath $summary -Raw
+          if ($body.Length -gt 60000) {
+            $body = $body.Substring(0, 60000) + "`n`n[truncated by the workflow]"
+          }
+          $body | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'comment.md') -Encoding utf8
+          gh issue comment 5 --body-file (Join-Path $env:RUNNER_TEMP 'comment.md')

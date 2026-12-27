@@ -20,6 +20,9 @@ Le dépôt principal — chaîne de démarrage, chargeur, restauration — vit a
 | `tools/inject-driver.ps1` | injection dans `boot.wim` / `install.wim` d'une clé et `testsigning` dans le BCD de la clé |
 | `emmc/integration.md` | comment amener le pilote à une machine de test : prérequis, étapes, limites |
 | `emmc/bus-driver-choice.md` | `sdport`, `Storport` ou autre ? comparaison du contrat `sdport` (16 fonctions, 11 opérations de bus) avec `mtk-sd.c`, incompatibilités, verdict et réserves |
+| `emmc/sdport-contract.md` | le contrat `sdport` lu dans le WDK : PIO seul possible, une seule fenêtre de registres déjà mappée, champs de `SDPORT_CAPABILITIES` |
+| `sdport-miniport/` | **squelette** de miniport `sdport` (`msdcport.c`, `.inf`, projet WDM ARM64) : compile en CI, n'accède à aucun registre, **ne pilote rien** |
+| `tools/probe-sdport.ps1` | relit `sdport.h` sur une machine avec le WDK et n'en écrit qu'un résumé (l'en-tête n'est pas dans le dépôt) |
 | `STATUS.md` | état réel des **14** blocs matériels : documenté / compilé en CI / testé sur le Chromebook |
 | `drivers/` | un dossier par bloc, avec un `docs.md` : Windows fournit-il déjà quelque chose, valeurs et sources, registres, dépendances, verdict |
 | `tools/check_docs.py` | vérifie la forme de cette documentation (14 lignes dans `STATUS.md`, cinq sections par `docs.md`, une source citée, aucun accès en écriture dans un squelette) |

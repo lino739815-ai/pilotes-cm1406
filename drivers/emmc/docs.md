@@ -42,7 +42,10 @@ Squelette existant, en lecture seule. La suite (écriture, DMA, démarrage de
 Windows dessus) reste dans `emmc/roadmap.md`, et n'a de sens qu'une fois le
 reste du système capable de décrire le matériel.
 
-**Cadre choisi pour la suite** : un miniport **`sdport`**, pas `Storport`.
+**Cadre choisi pour la suite** : un miniport **`sdport`**, pas `Storport`. Le
+contrat a été lu dans le WDK ([`../../emmc/sdport-contract.md`](../../emmc/sdport-contract.md))
+et un **squelette** existe dans `sdport-miniport/` : il compile en CI et
+n'accède à aucun registre — il ne fait donc rien.
 L'analyse complète (16 fonctions du contrat, 11 opérations de bus, correspondance
 avec `mtk-sd.c`, incompatibilités, réserves) est dans
 [`../../emmc/bus-driver-choice.md`](../../emmc/bus-driver-choice.md). Les deux
