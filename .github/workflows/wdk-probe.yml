@@ -7,21 +7,30 @@ name: WDK probe (sdport.h)
 # and request types, helper prototypes.
 #
 # The header itself is never committed: the repository keeps only the summary
-# the driver is written from, plus the script that produced it, so anyone can
-# reproduce the reading on a machine with the WDK.
+# the driver is written from (drivers/emmc/sdport-contract.md), plus the script that
+# produced it, so anyone can reproduce the reading on a machine with the WDK.
+#
+# The contract has been summarised (2026-12-26), so this workflow is now a
+# maintenance tool: it runs on demand, keeps the summary in its log and in an
+# artifact, and posts it as an issue comment ONLY if an issue number is given.
+# Earlier versions hard-coded issue #5, which is closed: a run would have
+# commented on a closed, unrelated issue (found in the audit, A-10).
 
 on:
+  workflow_dispatch:
+    inputs:
+      issue-number:
+        description: 'Issue to post the summary on (leave empty: log and artifact only)'
+        required: false
+        default: ''
   push:
     paths:
       - 'tools/probe-sdport.ps1'
       - '.github/workflows/wdk-probe.yml'
-  workflow_dispatch:
 
 permissions:
   contents: read
-  # Only to hand the summary back: the artifact download is filtered in this
-  # environment, so the workflow posts it as a comment on a throw-away issue
-  # (#5). Delete the comment once the contract is summarised in the repository.
+  # Used only by the optional comment step, and only when issue-number is set.
   issues: write
 
 jobs:
@@ -57,8 +66,15 @@ jobs:
           retention-days: 1
           if-no-files-found: warn
 
-      - name: Post the summary on the throw-away issue #5
+      - name: Show the summary in the log
         if: always()
+        shell: pwsh
+        run: |
+          $summary = Join-Path $env:RUNNER_TEMP 'sdport-summary.txt'
+          if (Test-Path -LiteralPath $summary) { Get-Content -LiteralPath $summary } else { Write-Host 'no summary file' }
+
+      - name: Post the summary as an issue comment (only if asked)
+        if: ${{ always() && inputs.issue-number != '' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -73,4 +89,4 @@ jobs:
             $body = $body.Substring(0, 60000) + "`n`n[truncated by the workflow]"
           }
           $body | Out-File -FilePath (Join-Path $env:RUNNER_TEMP 'comment.md') -Encoding utf8
-          gh issue comment 5 --body-file (Join-Path $env:RUNNER_TEMP 'comment.md')
+          gh issue comment ${{ inputs.issue-number }} --body-file (Join-Path $env:RUNNER_TEMP 'comment.md')

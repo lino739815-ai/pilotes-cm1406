@@ -11,7 +11,7 @@ que le demandeur a signalé) :
 
 - **réserve 2 (PIO)** : le port de données FIFO existe et est documenté —
   `MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`, FIFO de 128 octets, bit `MSDC_CFG`
-  n° 3 pour choisir le PIO (voir § 4.3 et `docs.md` § 3) ;
+  n° 3 pour choisir le PIO (voir § 4.3 et `hardware.md` § 3) ;
 - **réserve 1 (seconde fenêtre de registres)** : elle n'est **pas nécessaire** —
   elle ne sert qu'au réglage de phase (`EMMC_TOP_CONTROL`/`EMMC_TOP_CMD`), et
   les deux pilotes publics retombent sur `PAD_TUNE`/`PAD_TUNE0`, **dans la
@@ -31,7 +31,7 @@ Ce document ne contient **aucun code** : c'est une décision d'architecture.
 | **MTK** | `torvalds/linux`, `drivers/mmc/host/mtk-sd.c`, commit `a79543c10b2022bbe6bc557a4c2f945f3b959e9e` | Le pilote Linux du même contrôleur : ce que le matériel demande réellement. |
 | **U2** | `u-boot/u-boot`, `drivers/mmc/mtk-sd.c`, commit `ece349ade2973e220f524ce59e59711cc919263f` (51 470 octets) | Le pilote du **chargeur**, qui lit réellement l'eMMC de cette machine en **PIO** : port FIFO, compteurs, mode DMA/PIO, et la façon dont il se passe de la seconde fenêtre de registres. Lu pour comprendre ; **aucune ligne recopiée** (GPL-2.0). |
 | **P1** | `permuxlinux/permux` `e4b7c847`, `kernel/dts/mt8189-tarkin*.dts` | La configuration d'une eMMC soudée sur cette machine (8 bits, HS400, `hs400-ds-delay`). |
-| **DOSSIER** | `docs.md` de ce dépôt | Adresses et registres déjà relevés (tâche 1). |
+| **DOSSIER** | `hardware.md` de ce dépôt | Adresses et registres déjà relevés (tâche 1). |
 
 **Limite honnête** : l'en-tête `sdport.h` du WDK n'est **pas** sur GitHub (il
 n'est pas dans `tpn/winsdk-10` non plus, vérifié : 404). Je ne peux donc pas
@@ -157,7 +157,7 @@ donc annoncer honnêtement `ScatterGatherDma = 0`, `AutoCmd = 0`,
 L'exemple est **100 % SDHCI** : `SDHC_HOST_CONTROL`, `SDHC_CAPABILITIES`,
 `SDHC_ARGUMENT`, `SDHC_BLOCK_SIZE`, `SDHC_TRANSFER_MODE`, `SDHC_CLOCK_CONTROL`,
 `SDHC_SYSADDR`, ADMA2… Le MSDC n'en partage aucun offset (`MSDC_CFG 0x00`,
-`IOCON 0x04`, `SDC_CMD 0x34`, `SDC_ARG 0x38`, `SDC_STS 0x3c`, cf. `docs.md`).
+`IOCON 0x04`, `SDC_CMD 0x34`, `SDC_ARG 0x38`, `SDC_STS 0x3c`, cf. `hardware.md`).
 Conséquence : seule la **structure** du pilote se réutilise ; **aucune** ligne
 d'accès registre.
 
@@ -215,7 +215,7 @@ Ce qui reste **à vérifier**, et ce n'est plus bloquant :
 Ma première lecture disait « port FIFO inconnu, donc PIO impossible ». **C'est
 faux** : le pilote U-Boot (U2) fait du PIO sur ce même contrôleur, et il est
 même le seul à le faire publiquement. Les faits, sans recopier une ligne de code
-GPL (détail complet dans `docs.md` § 3) :
+GPL (détail complet dans `hardware.md` § 3) :
 
 | Fait | Valeur | Source |
 |---|---|---|
@@ -330,7 +330,7 @@ miniport, même parfait, ne sera chargé sans lui.
    Reste **à vérifier** — non bloquant — la priorité entre les deux réglages.
 2. **PIO** : le port de données existe (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`,
    FIFO 128 octets, `MSDC_CFG` bit 3), et U-Boot s'en sert pour lire l'eMMC de
-   cette machine (§ 4.3, `docs.md` § 3).
+   cette machine (§ 4.3, `hardware.md` § 3).
 
 **Réserve restante, non bloquante** : HS400 + enhanced strobe n'est pas
 exprimable proprement par `sdport` ; viser **HS200** (§ 4.6).

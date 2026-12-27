@@ -12,9 +12,9 @@
 
 | Élément | Base | Source |
 |---|---|---|
-| IOMMU multimédia (`mm_iommu`) | `0x1e802000` | U1 |
-| `smi_disp_common` | `0x1e801000` | U1 |
-| `smi_larb0` / `smi_larb1` (arbitres locaux) | `0x1401c000` / `0x1401d000` | U1 |
+| IOMMU multimédia (`mm_iommu`) | `0x1e802000` | **à vérifier** : absent du fichier U1 épinglé (AUDIT.md A-05) |
+| `smi_disp_common` | `0x1e801000` | **à vérifier** : absent du fichier U1 épinglé (AUDIT.md A-05) |
+| `smi_larb0` / `smi_larb1` (arbitres locaux) | `0x1401c000` / `0x1401d000` | **à vérifier** : absents du fichier U1 épinglé (AUDIT.md A-05) |
 | IOMMU de l'infrastructure (APU) | cité par LM : `mt8189_multi_dom_apu[]` — le MT8189 **est** reconnu dans `mtk_iommu.c` | LM |
 | Nombre de LARB, banques, IRQ | **à vérifier** (dépend du dtsi de plateforme, absent) | — |
 

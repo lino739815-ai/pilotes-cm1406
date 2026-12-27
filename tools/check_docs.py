@@ -17,6 +17,10 @@ Contrôles :
     cohérent avec le nombre de dossiers trouvés.
  6. Dans le code présent sous drivers/ (*.c, *.h), aucun accès en écriture au
     matériel n'est toléré dans un squelette (WRITE_REGISTER_*, WRITE_PORT_*).
+    Les commentaires sont retirés avant l'analyse : un fichier a le droit de
+    nommer ces primitives pour dire qu'il ne les utilise pas (c'est le cas du
+    squelette sdport). Chercher la chaîne brute dans le fichier entier
+    signalerait la documentation au lieu du code.
  7. Aucun fichier de clé privée (*.pfx, *.pvk, *.snk) sous drivers/.
 
 Sortie : un rapport lisible, code de sortie 1 si un contrôle échoue.
@@ -33,6 +37,30 @@ from pathlib import Path
 SOURCES = ("P1", "P2", "U1", "LM", "DOSSIER")
 SECTIONS = ("## 1.", "## 2.", "## 3.", "## 4.", "## 5.")
 WRITE_ACCESS = ("WRITE_REGISTER_", "WRITE_PORT_")
+
+
+def strip_comments(text: str) -> str:
+    """Retire les commentaires C (// et /* */) en gardant les sauts de ligne."""
+    out = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            if end < 0:
+                out.append("\n" * text.count("\n", i))
+                break
+            out.append("\n" * text.count("\n", i, end))
+            i = end + 2
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            if end < 0:
+                break
+            i = end
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
 KEY_FILES = ("*.pfx", "*.pvk", "*.snk")
 
 errors: list[str] = []
@@ -110,7 +138,7 @@ def check_code(drivers_dir: Path) -> None:
         if not path.is_file():
             continue
         if path.suffix in (".c", ".h"):
-            text = path.read_text(encoding="utf-8", errors="replace")
+            text = strip_comments(path.read_text(encoding="utf-8", errors="replace"))
             for token in WRITE_ACCESS:
                 if token in text:
                     fail(

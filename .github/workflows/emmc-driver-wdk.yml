@@ -1,14 +1,14 @@
 name: emmc driver (WDK, ARM64)
 
-# Builds emmc/msdc.vcxproj (KMDF, ARM64) with the Windows Driver Kit, signs the
+# Builds drivers/emmc/diagnostic/msdc.vcxproj (KMDF, ARM64) with the Windows Driver Kit, signs the
 # package with a throw-away test certificate, and checks the helper scripts.
 #
 # Evidence policy of this repository: a green run here means "the compiler and
 # the linker accepted it", "the signing path runs", "the scripts parse" and
 # "the system-drive guard actually refuses". It does not mean the driver loads,
 # matches the device, reads anything sensible, or that the injection scripts
-# ever mounted a real image. Those are separate steps, see emmc/roadmap.md and
-# emmc/integration.md.
+# ever mounted a real image. Those are separate steps, see drivers/emmc/roadmap.md and
+# drivers/emmc/integration.md.
 #
 # Note on the runner: the windows-2022 image ships the WDK (Windows Driver Kit)
 # and the Visual Studio WDK extension. That is why no installation step is
@@ -19,12 +19,12 @@ on:
   push:
     branches: [main, 'arena/**']
     paths:
-      - 'emmc/**'
+      - 'drivers/emmc/**'
       - 'tools/**'
       - '.github/workflows/emmc-driver-wdk.yml'
   pull_request:
     paths:
-      - 'emmc/**'
+      - 'drivers/emmc/**'
       - 'tools/**'
       - '.github/workflows/emmc-driver-wdk.yml'
   workflow_dispatch:
@@ -58,6 +58,17 @@ jobs:
             Select-Object -ExpandProperty Name | ForEach-Object { Write-Host "  Visual Studio: $_" }
           Write-Host "msbuild: $((Get-Command msbuild -ErrorAction SilentlyContinue).Source)"
 
+      - name: Guard, the diagnostic must stay read-only
+        shell: pwsh
+        run: |
+          # msdc.c is described everywhere as "read only": it maps the register
+          # window and prints what it reads. Until now that promise was only a
+          # comment. tools/check-readonly.ps1 turns it into a check: it strips
+          # comments (the source names the forbidden primitives in order to say
+          # it does not use them), scans the code, and proves it can fail by
+          # scanning a throw-away line that does contain a write.
+          ./tools/check-readonly.ps1 -Path drivers/emmc/diagnostic
+
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
         with:
@@ -78,7 +89,7 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP 'msbuild.log'
 
           # SignMode=Off: signing is a separate, explicit step below.
-          msbuild emmc\msdc.sln `
+          msbuild drivers\emmc\diagnostic\msdc.sln `
             /p:Configuration=Release `
             /p:Platform=ARM64 `
             /p:SignMode=Off `
@@ -104,7 +115,7 @@ jobs:
       - name: Check that the build produced what we expect
         shell: pwsh
         run: |
-          $out = 'emmc\build\ARM64\Release'
+          $out = 'drivers\emmc\diagnostic\build\ARM64\Release'
           if (-not (Test-Path $out)) { throw "output directory $out does not exist" }
           Get-ChildItem -Recurse $out | ForEach-Object {
             Write-Host ("{0,10}  {1}" -f $_.Length, $_.FullName)
@@ -142,7 +153,7 @@ jobs:
           $arguments = @(
             '-NoProfile', '-ExecutionPolicy', 'Bypass',
             '-File', 'tools\sign-driver.ps1',
-            '-PackageDir', 'emmc\build\ARM64\Release'
+            '-PackageDir', 'drivers\emmc\diagnostic\build\ARM64\Release'
           )
           $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Wait -PassThru `
             -NoNewWindow -RedirectStandardOutput $stdout -RedirectStandardError $stderr
@@ -170,7 +181,7 @@ jobs:
       - name: Check the signed package
         shell: pwsh
         run: |
-          $out = 'emmc\build\ARM64\Release'
+          $out = 'drivers\emmc\diagnostic\build\ARM64\Release'
 
           # Only the binary and the catalog carry a signature. The INF is not
           # signed on its own: its hash is inside the catalog, which is why a
@@ -198,7 +209,7 @@ jobs:
         shell: pwsh
         run: |
           # Run it on the BUILT package: infverif needs the .sys next to the
-          # .inf. Running it on emmc\msdc.inf fails with "file not found" and
+          # .inf. Running it on drivers\emmc\diagnostic\msdc.inf fails with "file not found" and
           # produces a misleading annotation, which is what happened before.
           # The mandatory InfVerif pass already runs inside msbuild anyway.
           $infverif = Get-ChildItem (Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Tools') `
@@ -206,7 +217,7 @@ jobs:
             Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
           if (-not $infverif) { Write-Host "infverif.exe not found"; exit 0 }
 
-          & $infverif.FullName /w emmc\build\ARM64\Release\msdc.inf
+          & $infverif.FullName /w drivers\emmc\diagnostic\build\ARM64\Release\msdc.inf
           Write-Host "infverif exit code: $LASTEXITCODE"
 
       - name: Upload the signed package (temporary test certificate)
@@ -214,10 +225,10 @@ jobs:
         with:
           name: msdc-arm64-release-signed
           path: |
-            emmc/build/ARM64/Release/msdc.sys
-            emmc/build/ARM64/Release/msdc.inf
-            emmc/build/ARM64/Release/msdc.cat
-            emmc/build/ARM64/Release/msdc-testsigning.cer
+            drivers/emmc/diagnostic/build/ARM64/Release/msdc.sys
+            drivers/emmc/diagnostic/build/ARM64/Release/msdc.inf
+            drivers/emmc/diagnostic/build/ARM64/Release/msdc.cat
+            drivers/emmc/diagnostic/build/ARM64/Release/msdc-testsigning.cer
           if-no-files-found: error
 
       - name: Upload the build output
@@ -225,7 +236,7 @@ jobs:
         with:
           name: msdc-arm64-release
           path: |
-            emmc/build/ARM64/Release/**
+            drivers/emmc/diagnostic/build/ARM64/Release/**
           if-no-files-found: error
 
   scripts:

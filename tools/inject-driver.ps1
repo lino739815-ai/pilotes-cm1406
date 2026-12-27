@@ -23,7 +23,7 @@
     ATTENTION — ce que ce pilote n'est pas : c'est un pilote de DIAGNOSTIC, en
     lecture seule. Il n'expose aucun stockage. Il ne permet PAS à
     l'installateur de Windows de voir l'eMMC, et ne permet donc pas d'installer
-    Windows. Voir emmc/integration.md.
+    Windows. Voir drivers/emmc/integration.md.
 
 .PARAMETER DriveLetter
     Lettre de la clé (une seule lettre, par exemple E).
@@ -109,6 +109,17 @@ function Test-Administrator {
 # --------------------------------------------------------------------------
 # SÉCURITÉ — ces contrôles ne se contournent pas
 # --------------------------------------------------------------------------
+
+# The safety checks below use the Storage module (Get-Volume, Get-Partition,
+# Get-Disk). Without it the first call dies with a CommandNotFoundException in
+# the middle of the guard rails, which reads like a broken guard. Say it plainly
+# instead (audit A-17).
+foreach ($applet in @('Get-Volume', 'Get-Partition', 'Get-Disk')) {
+    if (-not (Get-Command $applet -ErrorAction SilentlyContinue)) {
+        throw ("refus : la commande '$applet' est absente de cette session (module Storage non charge ?). " +
+               "Les garde-fous de ce script en dependent : lancez-le depuis une session Windows PowerShell complete.")
+    }
+}
 
 $targetLetter = $DriveLetter.ToUpperInvariant()
 $targetDrive = $targetLetter + ':'
@@ -365,4 +376,4 @@ if ($bcdText -notmatch 'testsigning\s+Yes') {
 Write-Host ''
 Write-Host 'injection terminée.'
 Write-Host 'Rappel : le pilote injecté est un pilote de diagnostic en lecture seule.'
-Write-Host 'Il ne donne PAS à l''installateur Windows accès à l''eMMC. Voir emmc/integration.md.'
+Write-Host 'Il ne donne PAS à l''installateur Windows accès à l''eMMC. Voir drivers/emmc/integration.md.'

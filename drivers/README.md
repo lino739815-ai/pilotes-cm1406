@@ -26,7 +26,7 @@ Cinq questions, toujours dans le même ordre :
 | **P2** | mêmes dépôt, `docs/architecture.md`, `docs/device.md`, `docs/kernel-and-drivers.md` | `e4b7c847` | Ce que le matériel fait sous Linux, constaté par l'auteur. |
 | **U1** | `u-boot/u-boot`, `arch/arm/dts/mt8189.dtsi` | `ece349ade297` | Adresses du SoC. **Tierce partie**, pas la documentation MediaTek, jamais confirmée sur un CM1406. |
 | **LM** | `torvalds/linux` (master) | `a79543c10b2022bbe6bc557a4c2f945f3b959e9e` du 2026-12-24 | Pilotes Linux. Servent **uniquement** à comprendre le matériel : ordre d'initialisation, carte des registres. GPL-2.0 : aucun code n'est recopié. |
-| **DOSSIER** | `emmc/docs.md` de ce dépôt | — | Le travail déjà fait pour l'eMMC (tâche 1). |
+| **DOSSIER** | `drivers/emmc/hardware.md` de ce dépôt | — | Le travail déjà fait pour l'eMMC (tâche 1). |
 
 P1 est la source la plus fiable : elle vient d'une machine qui démarre. U1 donne
 des adresses que P1 ne contient pas, mais rien ne garantit qu'elles soient
@@ -57,9 +57,13 @@ que si les registres, l'interruption et la classe Windows sont tous connus.
 
 ## Les 14 blocs
 
+Chaque pilote a **son dossier** sous `drivers/`, et tout ce qui le concerne est
+dedans : la fiche `docs.md`, ses notes de matériel, ses sources, ses projets
+Visual Studio. Rien n'est éparpillé à la racine du dépôt.
+
 | # | Bloc | Dossier | Windows fournit déjà ? (évaluation) | Code |
 |---|---|---|---|---|
-| 1 | eMMC (MSDC) | [`emmc/`](emmc/docs.md) | Non : `sdhc.sys` attend un contrôleur SDHCI, le MSDC n'en est pas un | Squelette lecture seule **existe** (`../emmc/`) |
+| 1 | eMMC (MSDC) | [`emmc/`](emmc/docs.md) — et tout son code : [`diagnostic/`](emmc/diagnostic/) + [`sdport-miniport/`](emmc/sdport-miniport/) | Non : `sdhc.sys` attend un contrôleur SDHCI, le MSDC n'en est pas un | Diagnostic lecture seule + squelette de miniport `sdport`, tous deux compilés en CI |
 | 2 | USB, PHY, USB-C | [`usb/`](usb/docs.md) | Partiellement : `xhci.sys` est le pilote standard d'un contrôleur xHCI | Pas de code |
 | 3 | Horloges et alimentations | [`clocks-power/`](clocks-power/docs.md) | Non, et Windows n'a pas de cadre pour cela : c'est le rôle du firmware | Pas de code |
 | 4 | GPIO et broches | [`gpio/`](gpio/docs.md) | Non : `GpioClx` est un cadre, pas un pilote de contrôleur | Pas de code |

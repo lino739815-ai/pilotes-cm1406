@@ -77,10 +77,10 @@ expose le bon nœud ACPI.
 ## 4. Étape A — compiler
 
 ```bat
-msbuild emmc\msdc.sln /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=Off
+msbuild drivers\emmc\diagnostic\msdc.sln /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=Off
 ```
 
-Sortie : `emmc\build\ARM64\Release\` avec `msdc.sys`, `msdc.inf`, `msdc.cat`.
+Sortie : `drivers\emmc\diagnostic\build\ARM64\Release\` avec `msdc.sys`, `msdc.inf`, `msdc.cat`.
 
 Sans signature, ce paquet ne s'installera nulle part : DISM refuse un paquet
 sans catalogue, et le noyau refuse un pilote non signé.
@@ -91,7 +91,7 @@ sans catalogue, et le noyau refuse un pilote non signé.
 powershell -ExecutionPolicy Bypass -File tools\sign-driver.ps1
 ```
 
-Par défaut le script prend `emmc\build\ARM64\Release`, crée (une seule fois) un
+Par défaut le script prend `drivers\emmc\diagnostic\build\ARM64\Release`, crée (une seule fois) un
 certificat auto-signé de signature de code dans `Cert:\CurrentUser\My`, signe
 `msdc.sys`, génère `msdc.cat` avec **inf2cat**, signe `msdc.cat`, et exporte le
 **certificat public** (`msdc-testsigning.cer`) à côté du paquet.
@@ -117,7 +117,7 @@ Garanties :
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\inject-driver.ps1 `
     -DriveLetter E `
-    -DriverDir emmc\build\ARM64\Release `
+    -DriverDir drivers\emmc\diagnostic\build\ARM64\Release `
     -BootWimIndex 2
 ```
 
@@ -171,7 +171,7 @@ de la clé, le BCD de la clé et le magasin de pilotes des images montées.
    ```
 
    La ligne concernant le contrôleur eMMC donne le `_HID`/`_CID` réel. À
-   comparer avec `ACPI\CMWN0001` déclaré dans `emmc/msdc.inf` : ce dernier n'a
+   comparer avec `ACPI\CMWN0001` déclaré dans `drivers/emmc/diagnostic/msdc.inf` : ce dernier n'a
    **jamais** été vérifié.
 5. Pour charger le pilote à la main dans WinPE (utile pour un essai ponctuel) :
 
@@ -202,7 +202,7 @@ de la clé, le BCD de la clé et le magasin de pilotes des images montées.
    périphérique. Ce n'est pas un bug du pilote.
 7. **Horloges et alimentations.** Si le chargeur laisse MSDC0 sans horloge ou
    sans alimentation, les lectures peuvent échouer ou bloquer. Rien dans ce
-   dépôt ne les active (voir `docs.md` §4 et §5).
+   dépôt ne les active (voir `hardware.md` §4 et §5).
 8. **Aucun test réel.** Aucun de ces scripts n'a été exécuté contre une vraie
    clé de démarrage, et le pilote n'a jamais été chargé sur la CM1406.
 

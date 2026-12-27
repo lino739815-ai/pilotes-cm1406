@@ -1,8 +1,9 @@
 # Feuille de route — pilote eMMC MT8189 (MSDC0) sous Windows 11 ARM64
 
-Les valeurs citées ici renvoient à `emmc/docs.md` (sources) et, pour les
-registres, à `drivers/mmc/host/mtk-sd.c` du noyau Linux, repère **L1** dans
-`docs.md`.
+Les valeurs citées ici renvoient à [`hardware.md`](hardware.md) (adresses,
+interruptions, horloges, alimentations, broches, avec la source de chaque
+valeur) et, pour les registres, à `drivers/mmc/host/mtk-sd.c` du noyau Linux,
+repère **L1** décrit dans [`docs.md`](docs.md).
 
 ## 0. Le contrat de preuve
 
@@ -23,13 +24,13 @@ démarrage et une image de récupération.
 
 | élément | état |
 |---|---|
-| `emmc/msdc.c` : mappe les fenêtres mémoire, journalise registres + IRQ ACPI | **compile et se lie** (CI `success`, `0 Warning(s)` en `/W4`) ; **jamais exécuté** |
-| `emmc/msdc.inf` : identifiant matériel `ACPI\CMWN0001` | passe InfVerif et produit `msdc.cat` ; **identifiant matériel non vérifié** (docs.md §8.1) |
+| `drivers/emmc/diagnostic/msdc.c` : mappe les fenêtres mémoire, journalise registres + IRQ ACPI | **compile et se lie** (CI `success`, `0 Warning(s)` en `/W4`) ; **jamais exécuté** |
+| `drivers/emmc/diagnostic/msdc.inf` : identifiant matériel `ACPI\CMWN0001` | passe InfVerif et produit `msdc.cat` ; **identifiant matériel non vérifié** (docs.md §8.1) |
 | projet VS KMDF ARM64 (`msdc.vcxproj`, `msdc.sln`) | construit par la CI, `KMDF 1.15`, `msdc.sys` en sortie |
 | workflow CI WDK ARM64 | vert |
 | `tools/sign-driver.ps1` (signature) | **exécuté en CI**, code 0 : `.sys` et `.cat` signés, artefact publié |
 | `tools/inject-driver.ps1` (injection) | écrit ; seul son garde-fou « disque système » est exercé en CI. **L'injection DISM et le BCD n'ont jamais été exécutés** |
-| adresses / IRQ / horloges / alimentations / broches | `docs.md`, avec 8 points « à vérifier » |
+| adresses / IRQ / horloges / alimentations / broches | `hardware.md`, avec 8 points « à vérifier » |
 
 Ce tableau est la seule chose que la CI permet d'affirmer. Tout le reste
 (chargement, association au périphérique, lectures de registres, protocole MMC)

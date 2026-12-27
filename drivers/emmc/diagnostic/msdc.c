@@ -7,9 +7,9 @@
  *
  * Every offset used below is taken from drivers/mmc/host/mtk-sd.c of the Linux
  * kernel, which is a reference for how the hardware behaves (GPL-2.0). No code
- * is copied from it; the sources of every value are listed in emmc/docs.md.
+ * is copied from it; the sources of every value are listed in drivers/emmc/hardware.md.
  *
- * Nothing here has been run on a CM1406 yet. See emmc/roadmap.md.
+ * Nothing here has been run on a CM1406 yet. See drivers/emmc/roadmap.md.
  */
 
 #include <ntddk.h>
@@ -28,9 +28,20 @@
 /* Smallest window we are willing to map: up to and including SDC_STS. */
 #define MSDC_REGS_MIN_LEN (SDC_STS + sizeof(ULONG))
 
+/*
+ * Size of the controller window on MT8189 (U1: reg = <0 0x11230000 0 0x10000>).
+ * Only used to sanity check what ACPI hands us; nothing is mapped because of it.
+ */
+#define MSDC_MAIN_WINDOW_EXPECTED 0x10000u
+
 /* MSDC_CFG: bit 7 is MSDC_CFG_CKSTB ("card clock stable"), from mtk-sd.c. */
 #define MSDC_CFG_CKSTB  (1u << 7)
 
+/*
+ * ERROR level on purpose: a diagnostic that nobody can see is useless, and the
+ * default WPP/debugger filters drop everything below. It is a level, not a
+ * severity claim about the message.
+ */
 #define LOG(...) DbgPrintEx(DPFLTR_IHVDRIVER_ID, DPFLTR_ERROR_LEVEL, "msdc: " __VA_ARGS__)
 
 typedef struct _DEVICE_CONTEXT {
@@ -110,6 +121,20 @@ NTSTATUS MsdcPrepare(WDFDEVICE Device, WDFCMRESLIST ResourcesRaw, WDFCMRESLIST R
 
     UNREFERENCED_PARAMETER(ResourcesRaw);
 
+    /*
+     * EvtDevicePrepareHardware can run more than once on the same device
+     * object: a resource rebalance, or a restart after a D0 exit, calls
+     * ReleaseHardware and then PrepareHardware again. The counts below are what
+     * decides which resource is "the controller window" and which is "the top
+     * window", so they must start from zero every time. Leaving the old value
+     * made the second Prepare see memory[2] and memory[3], choose neither, and
+     * fail the start with STATUS_DEVICE_CONFIGURATION_ERROR: the device would
+     * have worked once and then refused to come back.
+     */
+    context->MemoryResourcesSeen = 0;
+    context->InterruptVector = 0;
+    context->InterruptLevel = 0;
+
     count = WdfCmResourceListGetCount(ResourcesTranslated);
     LOG("translated resource count = %lu\n", count);
 
@@ -142,6 +167,19 @@ NTSTATUS MsdcPrepare(WDFDEVICE Device, WDFCMRESLIST ResourcesRaw, WDFCMRESLIST R
                 if (!NT_SUCCESS(status)) {
                     LOG("mapping the register window failed: %08lx\n", status);
                     return status;
+                }
+
+                /*
+                 * The controller window is 0x10000 bytes and the "top" window
+                 * 0x1000 (drivers/emmc/hardware.md 2.1). Which one is memory resource 0
+                 * depends on the order ACPI lists them, and nothing in this
+                 * driver can check that. So it says what it sees: a main window
+                 * far below 0x10000 is a hint that the order is reversed.
+                 */
+                if (descriptor->u.Memory.Length < MSDC_MAIN_WINDOW_EXPECTED) {
+                    LOG("warning: memory[0] is 0x%I64x bytes; the controller window is 0x%lx, so ACPI may list the top window first\n",
+                        (ULONGLONG)descriptor->u.Memory.Length,
+                        (ULONG)MSDC_MAIN_WINDOW_EXPECTED);
                 }
             } else if (memoryIndex == 1) {
                 /*
@@ -208,6 +246,10 @@ NTSTATUS MsdcRelease(WDFDEVICE Device, WDFCMRESLIST ResourcesTranslated)
         context->Regs = NULL;
         context->RegsLength = 0;
     }
+
+    context->MemoryResourcesSeen = 0;
+    context->InterruptVector = 0;
+    context->InterruptLevel = 0;
 
     return STATUS_SUCCESS;
 }

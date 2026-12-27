@@ -24,7 +24,7 @@
 
 .PARAMETER PackageDir
     Dossier contenant msdc.sys et msdc.inf. Par défaut la sortie du projet
-    Visual Studio : emmc\build\ARM64\Release.
+    Visual Studio : drivers\emmc\diagnostic\build\ARM64\Release.
 
 .PARAMETER CertSubject
     Sujet du certificat de test. Le même sujet est réutilisé d'une exécution à
@@ -207,7 +207,7 @@ function Get-TestCertificate {
 # --------------------------------------------------------------------------
 
 if (-not $PackageDir) {
-    $PackageDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\emmc\build\ARM64\Release'))
+    $PackageDir = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\drivers\emmc\diagnostic\build\ARM64\Release'))
 }
 $PackageDir = [System.IO.Path]::GetFullPath($PackageDir)
 
@@ -218,7 +218,7 @@ $cerPath = Join-Path $PackageDir 'msdc-testsigning.cer'
 
 foreach ($required in @($sysPath, $infPath)) {
     if (-not (Test-Path $required)) {
-        throw "fichier manquant : $required — compilez d'abord (msbuild emmc\msdc.sln /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=Off)."
+        throw "fichier manquant : $required — compilez d'abord (msbuild drivers\emmc\diagnostic\msdc.sln /p:Configuration=Release /p:Platform=ARM64 /p:SignMode=Off)."
     }
 }
 if ((Get-Item $sysPath).Length -lt 4096) {

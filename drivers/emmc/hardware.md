@@ -95,7 +95,7 @@ dans U2, sans en recopier une ligne (GPL-2.0) :
 
 | Fait | Valeur | Où, dans U2 |
 |---|---|---|
-| Port d'émission | `MSDC_TXDATA` = **`0x18`** | champ `msdc_txdata` de `struct mtk_sd_regs` |
+| Port d'émission | `MSDC_TXDATA` = **`0x18`** | champ `msdc_txdata` de `struct mtk_sd_regs` : l'offset est la **position du champ** (8e mot), U2 ne définit aucune constante nommée pour ces deux ports — revérifié le 2026-12-27 |
 | Port de réception | `MSDC_RXDATA` = **`0x1c`** | champ `msdc_rxdata` de la même structure |
 | Sélection du mode PIO | `MSDC_CFG` bit **3** (`MSDC_CFG_PIO`) | `#define MSDC_CFG_PIO` |
 | Occupation du FIFO | `MSDC_FIFOCS` : `RXCNT` = bits **7:0**, `TXCNT` = bits **23:16** | `MSDC_FIFOCS_RXCNT` / `_TXCNT` |
@@ -128,7 +128,7 @@ Conséquences pour un pilote Windows :
 | Interruption MSDC0 dans le DT | `GIC_SPI 387`, `IRQ_TYPE_LEVEL_HIGH` | U1 l.344 `interrupts = <GIC_SPI 387 IRQ_TYPE_LEVEL_HIGH 0>` | bonne |
 | Interruption de MSDC1 (pour distinguer) | `GIC_SPI 388` | U1 l.356 | bonne |
 | Numéro global (GSI) côté ACPI/Windows | `387 + 32 = 419` | **déduit** de la convention GIC (SPI *n* → GSI *n*+32), pas écrit dans les sources | **à vérifier** : seul le `_CRS` du bootloader fait foi |
-| Ce que fait le pilote | il n'écrit aucun numéro : il lit le descripteur `CmResourceTypeInterrupt` et affiche `vector`, `level`, `affinity` | `emmc/msdc.c`, `MsdcPrepare` | — |
+| Ce que fait le pilote | il n'écrit aucun numéro : il lit le descripteur `CmResourceTypeInterrupt` et affiche `vector`, `level`, `affinity` | `drivers/emmc/diagnostic/msdc.c`, `MsdcPrepare` | — |
 | Registres concernés (plus tard) | `MSDC_INT` (0x0c) / `MSDC_INTEN` (0x10) ; bits `MSDC_INT_CMDRDY` (bit 8), `XFER_COMPL` (12), `DATTMO` (14), `DATCRCERR` (15), etc. | L1 l.57-58 et l.147-170 | bonne |
 
 En étape 1, aucune interruption n'est branchée : le pilote démarre, journalise,
@@ -145,7 +145,7 @@ machine non instrumentée est un bon moyen de la figer.
 | Horloge de bus (« hclk ») | `CLK_PERAO_MSDC0_H` (`pericfg_ao`) | U1 l.342 | bonne |
 | Horloge de la source, porte (« source_cg ») | `CLK_PERAO_MSDC0` (`pericfg_ao`) | U1 l.343 | bonne |
 | Noms attendus par le pilote Linux | `"source"`, `"hclk"`, `"source_cg"` (cette dernière optionnelle — l.2996) | L1 l.2983-3014 | bonne |
-| Adresses de base de `topckgen` / `pericfg_ao` | — | absentes de P1/U1 tels que fournis | **à vérifier** |
+| Adresses de base de `topckgen` / `pericfg_ao` | `topckgen` **`0x1000_0000`** + `0x1000` ; `pericfg_ao` **`0x1103_6000`** + `0x1000` (avec `#reset-cells`) | **U1** (`clock-controller@10000000`, `clock-controller@11036000`) — cette ligne disait « absentes de nos sources », c'était faux ; corrigé le 2026-12-27 (AUDIT.md A-01) | bonne |
 | Bits de porte d'horloge MSDC0 dans `pericfg_ao` | — | absents | **à vérifier** |
 | Fréquence de `CLK_TOP_MSDC50_0_SEL` | — | L1 la lit à l'exécution (`clk_get_rate`, l.3124) ; aucune valeur dans les sources | **à vérifier — c'est bloquant pour le calcul du diviseur** |
 
@@ -190,9 +190,14 @@ démarrage (section 8, point 5).
 
 ## 6. Broches (pinmux)
 
-Contrôleur de broches (pinctrl) : chemin DTB `/soc/pinctrl@10005000`, donc base
-`0x1000_5000`, d'après P2 `verify-image.sh` l.38 (chemin de DTB, pas une
-datasheet — **à confirmer**).
+Contrôleur de broches (pinctrl) : base `0x1000_5000` d'après **U1**
+(`pio: pinctrl@10005000`, `reg = <0 0x10005000 0 0x1000>`), et non plus seulement
+d'après le chemin de DTB de P2. U1 lui donne **neuf fenêtres** : `0x10005000`,
+`0x11b50000`, `0x11c50000`, `0x11c60000`, `0x11d20000`, `0x11d30000`,
+`0x11d40000`, `0x11e20000`, `0x11e30000`, plus `gpio-ranges = <&pio 0 0 182>`
+(182 broches) et une interruption de contrôleur `GIC_SPI 239`. Laquelle de ces
+fenêtres porte les broches du MSDC0 : **à vérifier** (U1 ne nomme pas les
+banques).
 
 ### 6.1 Jeu « par défaut » (400 kHz → high speed)
 
@@ -268,9 +273,10 @@ entre cette valeur et les champs de registre est **à vérifier** avant HS400.
    Sans elle le paquet ne s'installera pas, sans que ce soit un bug du pilote.
    À lire dans les tables ACPI de la machine (`acpidump`/`!acpi`).
 2. **Numéro d'interruption réel** (GSI) — 419 est déduit de SPI 387 ; à confirmer.
-3. **Fréquence de `CLK_TOP_MSDC50_0_SEL`** et **bits de porte** dans `pericfg_ao`
-   (adresses de base de `topckgen`/`pericfg_ao`). Bloque le calcul du diviseur
-   pour 400 kHz.
+3. **Fréquence de `CLK_TOP_MSDC50_0_SEL`** et **bits de porte** dans `pericfg_ao`.
+   Les *adresses de base* ne manquent plus (`0x10000000` et `0x11036000`, U1,
+   voir § 4) ; ce sont les **bits de porte** qui restent inconnus, et ils
+   bloquent toujours le calcul du diviseur pour 400 kHz.
 4. **Domaine d'alimentation** du contrôleur et qui l'active.
 5. **État des régulateurs** `vemc_1` et `vufs` au démarrage de Windows.
 6. **État du pinmux MSDC0** au moment où Windows prend la main.
