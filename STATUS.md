@@ -67,7 +67,9 @@ touche à rien du tout.
 
 Tout ce qui suit doit être fourni par l'équipe du **chargeur de démarrage**
 (coreboot / firmware UEFI de la machine), ou par une lecture sur la machine
-elle-même. **Rien de cette liste n'est vérifié** sauf mention contraire : c'est
+elle-même. La version **à envoyer telle quelle** à cette équipe est
+[`emmc/loader-questions.md`](emmc/loader-questions.md) : les mêmes demandes,
+formulées en questions, avec ce que chaque réponse débloque. **Rien de cette liste n'est vérifié** sauf mention contraire : c'est
 précisément ce qui manque pour que Windows démarre et voie l'eMMC.
 
 ### 1. Démarrer Windows depuis USB
