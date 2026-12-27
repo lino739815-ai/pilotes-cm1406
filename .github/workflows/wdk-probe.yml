@@ -7,7 +7,7 @@ name: WDK probe (sdport.h)
 # and request types, helper prototypes.
 #
 # The header itself is never committed: the repository keeps only the summary
-# the driver is written from (emmc/sdport-contract.md), plus the script that
+# the driver is written from (drivers/emmc/sdport-contract.md), plus the script that
 # produced it, so anyone can reproduce the reading on a machine with the WDK.
 #
 # The contract has been summarised (2026-12-26), so this workflow is now a

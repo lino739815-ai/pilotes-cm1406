@@ -23,7 +23,7 @@
     ATTENTION — ce que ce pilote n'est pas : c'est un pilote de DIAGNOSTIC, en
     lecture seule. Il n'expose aucun stockage. Il ne permet PAS à
     l'installateur de Windows de voir l'eMMC, et ne permet donc pas d'installer
-    Windows. Voir emmc/integration.md.
+    Windows. Voir drivers/emmc/integration.md.
 
 .PARAMETER DriveLetter
     Lettre de la clé (une seule lettre, par exemple E).
@@ -376,4 +376,4 @@ if ($bcdText -notmatch 'testsigning\s+Yes') {
 Write-Host ''
 Write-Host 'injection terminée.'
 Write-Host 'Rappel : le pilote injecté est un pilote de diagnostic en lecture seule.'
-Write-Host 'Il ne donne PAS à l''installateur Windows accès à l''eMMC. Voir emmc/integration.md.'
+Write-Host 'Il ne donne PAS à l''installateur Windows accès à l''eMMC. Voir drivers/emmc/integration.md.'

@@ -3,7 +3,7 @@
 
   CE QUE CE FICHIER EST
     La structure d'un miniport pour sdport.sys, ecrite a partir du contrat lu
-    dans sdport.h du WDK 10.0.26100 (voir ../emmc/sdport-contract.md) et de
+    dans sdport.h du WDK 10.0.26100 (voir ../drivers/emmc/sdport-contract.md) et de
     l'exemple officiel sd/miniport/sdhc de Windows-driver-samples.
 
   CE QUE CE FICHIER N'EST PAS
@@ -11,7 +11,7 @@
     n'est ecrit, aucune commande n'est envoyee a la carte, aucun DMA n'est
     programme. Chaque fonction repond soit "je ne sais pas faire", soit une
     valeur neutre. Le peripherique ne fonctionnera pas avec ce fichier : c'est
-    volontaire, et c'est ecrit dans ../emmc/sdport-contract.md.
+    volontaire, et c'est ecrit dans ../drivers/emmc/sdport-contract.md.
 
     Il n'y a dans ce fichier AUCUN acces materiel :
       - pas de WRITE_REGISTER_*, pas de WRITE_PORT_* ;
@@ -79,7 +79,7 @@ MsdcPortGetSlotCapabilities(
     ni haute vitesse. Un vrai miniport devra en annoncer au moins une pour que
     sdport tente quoi que ce soit (PIO seul suffit : Flags.UsePioForRead et
     Flags.UsePioForWrite, avec PioTransferMaxThreshold ; voir
-    ../emmc/sdport-contract.md, question 1).
+    ../drivers/emmc/sdport-contract.md, question 1).
 
     Les valeurs ci-dessous sont des champs obligatoires du contrat, pas des
     mesures : MaximumBlockSize et MaximumBlockCount sont les valeurs usuelles,
@@ -122,7 +122,7 @@ MsdcPortInitialize(
     Une SEULE fenetre est passee. Le controleur en declare deux dans son device
     tree (0x11230000 et le "top" 0x11e70000), mais le contrat n'en fournit
     qu'une : c'est suffisant, le "top" n'est qu'un reglage de phase facultatif
-    (PAD_TUNE0, 0xf0, fait le meme travail). Voir ../emmc/sdport-contract.md,
+    (PAD_TUNE0, 0xf0, fait le meme travail). Voir ../drivers/emmc/sdport-contract.md,
     question 2.
 
     Ici : on retient les trois valeurs et on ne touche a rien. Aucune lecture,
@@ -158,7 +158,7 @@ MsdcPortIssueBusOperation(
 /*  Horloge, tension, largeur de bus, vitesse, signalisation, tuning : rien
     n'est implemente. Un vrai miniport traduirait chacune de ces operations en
     ecritures dans MSDC_CFG / SDC_CFG / IOCON (voir
-    ../emmc/bus-driver-choice.md, tableau des 11 operations). */
+    ../drivers/emmc/bus-driver-choice.md, tableau des 11 operations). */
 {
     UNREFERENCED_PARAMETER(PrivateExtension);
     UNREFERENCED_PARAMETER(BusOperation);

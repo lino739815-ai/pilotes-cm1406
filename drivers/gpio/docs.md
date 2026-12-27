@@ -25,7 +25,7 @@ que LM `pinctrl-mt8189.c` ne connaît que **10** noms de base (`base`, `bm0`,
 retrouver `eint0`…`eint4` autrement. L'un des deux n'est pas à jour pour le
 MT8189 : **à vérifier**.
 
-Broches utiles déjà relevées (source P1, via `emmc/docs.md`) : CLK 162, CMD 161,
+Broches utiles déjà relevées (source P1, via `drivers/emmc/hardware.md`) : CLK 162, CMD 161,
 DAT0-7 166/165/164/163/159/158/157/156, RSTB 160, DSL 167. Autres broches
 citées par P1 : 4 (IRQ du codec audio), 30 (`cbj-sleeve`), 145 (réveil
 Bluetooth), 184/188/193/203/207 (réveil USB, source U1).

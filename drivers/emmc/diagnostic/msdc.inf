@@ -5,7 +5,7 @@
 ; * The hardware ID ACPI\CMWN0001 was given with the first draft of this file.
 ;   It has NOT been checked against the ACPI tables of a CM1406: nobody has read
 ;   the _HID of the eMMC node out of the machine yet. Until that is done the
-;   package may simply never match the device. See emmc/docs.md, "Ce qui reste
+;   package may simply never match the device. See drivers/emmc/hardware.md, "Ce qui reste
 ;   a verifier". Do not treat a silent "no match" as a driver bug.
 ; * The driver is read-only: it maps the register window and prints what it
 ;   reads. It never sends a command to the card and never writes a register.

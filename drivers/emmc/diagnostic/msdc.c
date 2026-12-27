@@ -7,9 +7,9 @@
  *
  * Every offset used below is taken from drivers/mmc/host/mtk-sd.c of the Linux
  * kernel, which is a reference for how the hardware behaves (GPL-2.0). No code
- * is copied from it; the sources of every value are listed in emmc/docs.md.
+ * is copied from it; the sources of every value are listed in drivers/emmc/hardware.md.
  *
- * Nothing here has been run on a CM1406 yet. See emmc/roadmap.md.
+ * Nothing here has been run on a CM1406 yet. See drivers/emmc/roadmap.md.
  */
 
 #include <ntddk.h>
@@ -171,7 +171,7 @@ NTSTATUS MsdcPrepare(WDFDEVICE Device, WDFCMRESLIST ResourcesRaw, WDFCMRESLIST R
 
                 /*
                  * The controller window is 0x10000 bytes and the "top" window
-                 * 0x1000 (emmc/docs.md 2.1). Which one is memory resource 0
+                 * 0x1000 (drivers/emmc/hardware.md 2.1). Which one is memory resource 0
                  * depends on the order ACPI lists them, and nothing in this
                  * driver can check that. So it says what it sees: a main window
                  * far below 0x10000 is a hint that the order is reversed.

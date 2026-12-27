@@ -128,7 +128,7 @@ Conséquences pour un pilote Windows :
 | Interruption MSDC0 dans le DT | `GIC_SPI 387`, `IRQ_TYPE_LEVEL_HIGH` | U1 l.344 `interrupts = <GIC_SPI 387 IRQ_TYPE_LEVEL_HIGH 0>` | bonne |
 | Interruption de MSDC1 (pour distinguer) | `GIC_SPI 388` | U1 l.356 | bonne |
 | Numéro global (GSI) côté ACPI/Windows | `387 + 32 = 419` | **déduit** de la convention GIC (SPI *n* → GSI *n*+32), pas écrit dans les sources | **à vérifier** : seul le `_CRS` du bootloader fait foi |
-| Ce que fait le pilote | il n'écrit aucun numéro : il lit le descripteur `CmResourceTypeInterrupt` et affiche `vector`, `level`, `affinity` | `emmc/msdc.c`, `MsdcPrepare` | — |
+| Ce que fait le pilote | il n'écrit aucun numéro : il lit le descripteur `CmResourceTypeInterrupt` et affiche `vector`, `level`, `affinity` | `drivers/emmc/diagnostic/msdc.c`, `MsdcPrepare` | — |
 | Registres concernés (plus tard) | `MSDC_INT` (0x0c) / `MSDC_INTEN` (0x10) ; bits `MSDC_INT_CMDRDY` (bit 8), `XFER_COMPL` (12), `DATTMO` (14), `DATCRCERR` (15), etc. | L1 l.57-58 et l.147-170 | bonne |
 
 En étape 1, aucune interruption n'est branchée : le pilote démarre, journalise,

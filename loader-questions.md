@@ -4,7 +4,7 @@ Ce document existe pour être **copié dans un message** à l'équipe qui écrit
 firmware de la machine (coreboot / payload UEFI / Depthcharge). Il ne contient
 aucune hypothèse nouvelle : chaque question renvoie à la valeur qu'elle sert à
 confirmer, et la liste complète des points ouverts est dans
-[`../STATUS.md`](../STATUS.md), section « Besoins côté chargeur ».
+[`STATUS.md`](STATUS.md), section « Besoins côté chargeur ».
 
 Côté pilotes, l'état est simple et sans ambiguïté : **deux binaires compilent,
 rien n'a jamais été exécuté sur la machine.** Un diagnostic eMMC en lecture
@@ -85,12 +85,12 @@ amorcée, ni journal, ni périphérique reconnu.
 | 1, amorçage USB | la machine peut être testée du tout | `STATUS.md` § Besoins 1 | aucun test possible, le dépôt reste théorique |
 | 1, USB sous WinPE | le bloc 2 (USB/xHCI) est utilisable sans notre pilote | `drivers/usb/docs.md` (`xhci0`…`xhci4`, `GIC_SPI 385/386/472/473/474`) | ni clé, ni clavier, ni réseau dans WinPE |
 | 1, framebuffer | on peut **voir** quelque chose sans pilote d'écran | `drivers/display/docs.md` (aucune valeur connue) | écran noir même si tout le reste fonctionne |
-| 2, UART / `DBG2` | un journal existe dès le démarrage du noyau | `emmc/integration.md` § 7.6 | un pilote chargé est indiscernable d'un pilote absent |
-| 2, KDNET | un journal sans matériel supplémentaire | `emmc/integration.md` § 7.6 | dépend entièrement de la réponse 1 |
-| 3, ACPI | le paquet peut **s'associer** au périphérique | `emmc/docs.md` § 8.1 ; `STATUS.md` § Besoins 2 | `ACPI\CMWN0001` reste un identifiant de travail, l'INF ne s'installera jamais |
-| 4, zone + IRQ | les valeurs du pilote sont les bonnes | `emmc/docs.md` § 2 et § 3 (source U1) | le pilote lit une adresse peut-être fausse |
-| 4, horloges | le calcul du diviseur 400 kHz devient possible | `emmc/docs.md` § 4 (fréquence **inconnue** aujourd'hui) | pas de première commande possible |
-| 4, alimentations | les accès ne vont pas bloquer | `emmc/docs.md` § 5 | lectures qui échouent ou se bloquent, sans explication |
+| 2, UART / `DBG2` | un journal existe dès le démarrage du noyau | `drivers/emmc/integration.md` § 7.6 | un pilote chargé est indiscernable d'un pilote absent |
+| 2, KDNET | un journal sans matériel supplémentaire | `drivers/emmc/integration.md` § 7.6 | dépend entièrement de la réponse 1 |
+| 3, ACPI | le paquet peut **s'associer** au périphérique | `drivers/emmc/hardware.md` § 8.1 ; `STATUS.md` § Besoins 2 | `ACPI\CMWN0001` reste un identifiant de travail, l'INF ne s'installera jamais |
+| 4, zone + IRQ | les valeurs du pilote sont les bonnes | `drivers/emmc/hardware.md` § 2 et § 3 (source U1) | le pilote lit une adresse peut-être fausse |
+| 4, horloges | le calcul du diviseur 400 kHz devient possible | `drivers/emmc/hardware.md` § 4 (fréquence **inconnue** aujourd'hui) | pas de première commande possible |
+| 4, alimentations | les accès ne vont pas bloquer | `drivers/emmc/hardware.md` § 5 | lectures qui échouent ou se bloquent, sans explication |
 
 ## Comment répondre vite
 
@@ -109,5 +109,5 @@ Le plus efficace, dans cet ordre :
 
 Les points qui dépendent de nous, pas d'eux : le pilote PIO, le DMA, le
 traitement des interruptions, la signature définitive des paquets. Ils sont
-suivis dans [`../emmc/roadmap.md`](roadmap.md) et dans
-[`../STATUS.md`](../STATUS.md).
+suivis dans [`drivers/emmc/roadmap.md`](drivers/emmc/roadmap.md) et dans
+[`STATUS.md`](STATUS.md).

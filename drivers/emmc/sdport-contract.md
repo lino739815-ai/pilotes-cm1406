@@ -44,7 +44,7 @@ ou DMA en conséquence. Un miniport qui n'implémente **que** le PIO annonce don
 
 - `Flags.UsePioForRead = 1`, `Flags.UsePioForWrite = 1` ;
 - `PioTransferMaxThreshold` à la profondeur de son FIFO, **128 octets** pour le
-  MSDC (cf. `docs.md` § 3) ;
+  MSDC (cf. `hardware.md` § 3) ;
 - `Supported.ScatterGatherDma = 0` ;
 - et `DmaDescriptorSize = 0`, puisque aucun descripteur DMA n'existe.
 

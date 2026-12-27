@@ -21,7 +21,7 @@ tourné, et le CM1406 ne démarre pas Windows aujourd'hui.
 
 | # | Bloc | Documenté | Code | Compilé en CI | Testé sur le Chromebook | Ce qui bloque en premier |
 |---|---|---|---|---|---|---|
-| 1 | eMMC (MSDC) | oui — `emmc/docs.md`, `drivers/emmc/docs.md`, **cadre `sdport`** (`emmc/bus-driver-choice.md`) et **contrat lu dans le WDK** (`emmc/sdport-contract.md`) | diagnostic KMDF lecture seule (`emmc/msdc.c`) **et** squelette de miniport `sdport` (`sdport-miniport/`) : compile, **ne lit ni n'écrit aucun registre**, ne fait donc rien | **oui** (diagnostic) et **oui** (squelette : workflow `sdport miniport skeleton`, run 51989267843 vert — `msdcport.sys`, 5 632 octets) | non | la description ACPI ; puis le PIO réel, le DMA, et les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
+| 1 | eMMC (MSDC) | oui — `drivers/emmc/hardware.md`, `drivers/drivers/emmc/hardware.md`, **cadre `sdport`** (`drivers/emmc/bus-driver-choice.md`) et **contrat lu dans le WDK** (`drivers/emmc/sdport-contract.md`) | diagnostic KMDF lecture seule (`drivers/emmc/diagnostic/msdc.c`) **et** squelette de miniport `sdport` (`drivers/emmc/sdport-miniport/`) : compile, **ne lit ni n'écrit aucun registre**, ne fait donc rien | **oui** (diagnostic) et **oui** (squelette : workflow `sdport miniport skeleton`, run 51989267843 vert — `msdcport.sys`, 5 632 octets) | non | la description ACPI ; puis le PIO réel, le DMA, et les détails fins (priorité du réglage de phase, FIFO en 8 bits, HS400) |
 | 2 | USB, PHY, USB-C | oui — `drivers/usb/docs.md` | aucun | — | non | contrôleur Type-C non documenté (ni adresse ni IRQ) |
 | 3 | Horloges et alimentations | oui — `drivers/clocks-power/docs.md` | aucun (et aucun n'est utile) | — | non | rôle du firmware, pas d'un pilote Windows |
 | 4 | GPIO et broches | oui — `drivers/gpio/docs.md` | aucun | — | non | offsets de registre par fonction inconnus |
@@ -52,8 +52,8 @@ Windows Driver Kit 10.0.26100.0 (MSBuild hôte x64) :
 
 | Binaire | Projet | Taille (sortie de build) | CI |
 |---|---|---|---|
-| `emmc\msdc.sys` | KMDF, diagnostic en lecture seule | 14 336 octets (`msdc.inf` 2 059, `msdc.cat` 1 253) | workflow `emmc driver (WDK, ARM64)`, run 51989671342 : vert, paquet signé en test (`msdc.sys` 16 240 octets signé, certificat `CN=CM1406 pilot test signing (do not trust)`) |
-| `sdport-miniport\msdcport.sys` | WDM, miniport `sdport` squelette | 5 632 octets (`msdcport.inf` 2 579, `msdcport.cat` 1 288) | workflow `sdport miniport skeleton (WDK, ARM64)`, run 51989470080 : vert |
+| `drivers\emmc\diagnostic\msdc.sys` | KMDF, diagnostic en lecture seule | 14 336 octets (`msdc.inf` 2 059, `msdc.cat` 1 253) | workflow `emmc driver (WDK, ARM64)`, run 51989671342 : vert, paquet signé en test (`msdc.sys` 16 240 octets signé, certificat `CN=CM1406 pilot test signing (do not trust)`) |
+| `drivers\emmc\sdport-miniport\msdcport.sys` | WDM, miniport `sdport` squelette | 5 632 octets (`msdcport.inf` 2 579, `msdcport.cat` 1 288) | workflow `sdport miniport skeleton (WDK, ARM64)`, run 51989470080 : vert |
 
 Ce que la compilation prouve : le code compile en `/W4`, l'édition de liens
 trouve `sdport.lib` et ses DDIs, l'INF passe l'InfVerif du build, et — pour le
@@ -100,7 +100,7 @@ attributions de sources fausses dans la documentation (A-01 à A-06, A-19).
 Tout ce qui suit doit être fourni par l'équipe du **chargeur de démarrage**
 (coreboot / firmware UEFI de la machine), ou par une lecture sur la machine
 elle-même. La version **à envoyer telle quelle** à cette équipe est
-[`emmc/loader-questions.md`](emmc/loader-questions.md) : les mêmes demandes,
+[`loader-questions.md`](loader-questions.md) : les mêmes demandes,
 formulées en questions, avec ce que chaque réponse débloque. **Rien de cette liste n'est vérifié** sauf mention contraire : c'est
 précisément ce qui manque pour que Windows démarre et voie l'eMMC.
 
@@ -118,7 +118,7 @@ précisément ce qui manque pour que Windows démarre et voie l'eMMC.
 
 | Élément | Valeur connue | Source | État |
 |---|---|---|---|
-| `_HID` / `_CID` du nœud eMMC | — | aucune | **à vérifier** : les deux valeurs utilisées dans ce dépôt (`ACPI\CMWN0001` dans `emmc/msdc.inf`, `ACPI\MTKMSDC0` dans le squelette) sont des **identifiants de travail**, jamais lus sur la machine |
+| `_HID` / `_CID` du nœud eMMC | — | aucune | **à vérifier** : les deux valeurs utilisées dans ce dépôt (`ACPI\CMWN0001` dans `drivers/emmc/diagnostic/msdc.inf`, `ACPI\MTKMSDC0` dans le squelette) sont des **identifiants de travail**, jamais lus sur la machine |
 | Zone mémoire `_CRS` | `0x1123_0000`, longueur `0x1_0000` | U1 (`mt8189.dtsi`, `reg = <0 0x11230000 0 0x10000>`) ; corroboré par P2 | bonne pour le device tree, **à vérifier** dans l'ACPI réel |
 | Seconde fenêtre (« top ») | `0x11e7_0000` | U1 | facultative : le contrat `sdport` n'en fournit qu'une, et `PAD_TUNE0` (`0xf0`) fait le même travail |
 | Interruption | `GIC_SPI 387`, niveau haut → **GSI 419 déduit** (`387 + 32`) | U1 (`interrupts = <GIC_SPI 387 IRQ_TYPE_LEVEL_HIGH 0>`) | **à vérifier** : seul le `_CRS` du firmware fait foi |
@@ -147,7 +147,7 @@ la fréquence de `CLK_TOP_MSDC50_0_SEL`.
 ### 4. Canal de traces
 
 Sans canal de lecture, `DbgPrintEx` n'écrit **nulle part** : un pilote chargé et
-muet est indiscernable d'un pilote absent (`emmc/integration.md` § 7.6).
+muet est indiscernable d'un pilote absent (`drivers/emmc/integration.md` § 7.6).
 
 | Piste | État | Remarque |
 |---|---|---|
@@ -205,7 +205,7 @@ première version de ce tableau se trompait en mettant le Wi-Fi avant l'USB.
 ### Question B — dans quel ordre **écrire** du code ?
 
 1. **bloc 1 (eMMC)** : c'est le seul bloc dont le cadre soit tranché
-   (`sdport`, voir `emmc/bus-driver-choice.md`) et le seul déjà outillé
+   (`sdport`, voir `drivers/emmc/bus-driver-choice.md`) et le seul déjà outillé
    (compilation, signature, CI). Les deux réserves de la première analyse sont
    levées — le PIO est documenté (`MSDC_TXDATA 0x18`, `MSDC_RXDATA 0x1c`) et la
    seconde fenêtre de registres est facultative (`PAD_TUNE0 0xf0` fait le même
@@ -217,7 +217,7 @@ première version de ce tableau se trompait en mettant le Wi-Fi avant l'USB.
    `sdport.sys!SdPortInitialize`, DDI absente de `UniversalDDIs\arm64`. Un
    miniport `sdport` n'est **pas un pilote Universel** ; la question de la
    signature (voie non-Universelle) reste ouverte, voir
-   `emmc/sdport-contract.md` § 5.
+   `drivers/emmc/sdport-contract.md` § 5.
 2. **bloc 7 (EC)**, puis **bloc 8 (écran)** et **bloc 9 (audio)** : ce sont les
    blocs dont on connaît le plus de choses utiles (`mt8189-reg.h` pour l'audio,
    le protocole ChromeOS EC pour la batterie).

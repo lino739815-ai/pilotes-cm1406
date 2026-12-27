@@ -6,7 +6,7 @@
     This repository's rule: a skeleton or a diagnostic driver must not write to
     a register or an I/O port unless it is explicitly reviewed and announced.
 
-    The eMMC diagnostic (emmc/msdc.c) is described everywhere as "read only":
+    The eMMC diagnostic (drivers/emmc/diagnostic/msdc.c) is described everywhere as "read only":
     it maps the controller window and prints what it reads. That promise was
     only a comment until now. This script makes it a check.
 
