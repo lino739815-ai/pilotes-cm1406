@@ -33,7 +33,10 @@
       <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>WdfDriverEntry.lib;WdfLdr.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <!-- Libs KMDF fournies par WindowsDriver.KernelMode.KMDF.props (chemin complet
+             $(KMDF_LIB_PATH)$(KMDF_VER_PATH)\WdfLdr.lib / WdfDriverEntry.lib) :
+             ne PAS les relister ici en nom nu. -->
+      <AdditionalDependencies>%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>

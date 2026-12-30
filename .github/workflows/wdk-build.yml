@@ -86,6 +86,12 @@ jobs:
                            ForEach-Object { ($_.Line.Trim() -replace '^\d+>', '') } | Select-Object -Unique -First 6
                 }
               }
+              # Details inf2cat (« signability test failed ») : logs du dossier intermediaire.
+              $if2 = Get-ChildItem -Recurse -Filter "*inf2cat*.log" -ErrorAction SilentlyContinue | Select-Object -First 2
+              foreach ($f in $if2) {
+                $block = Get-Content $f.FullName -TotalCount 30 -ErrorAction SilentlyContinue
+                foreach ($ln in $block) { Write-Output "::error::[$name] (inf2cat) $($ln.Trim())" }
+              }
               foreach ($wn in $warns) { Write-Output "::warning::[$name] $wn" }
               if (-not $errs) {
                 # pas de diagnostic structure : la vraie cause est peut-etre un crash
