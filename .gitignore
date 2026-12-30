@@ -1,17 +1,17 @@
-# Build output of the Visual Studio / WDK projects.
-build/
-ARM64/
-ARM/
-x64/
-Debug/
-Release/
+# Build artifacts
 *.user
 *.suo
+*.o
+*.obj
+*.sys
+*.cat
+*.pdb
+*.ilk
+*.exp
+*.lib
+Debug/
+Release/
+x64/
+ARM64/
 .vs/
-*.vcxproj.user
 *.log
-
-# Never commit a private key. (A .cer is public and harmless; a .pfx is not.)
-*.pfx
-*.pvk
-*.snk

@@ -1,0 +1,48 @@
+;
+; gpu_mali.inf — Miniport WDDM 3.0 pour ARM Mali-G57 MC2 (MT8189)
+; ASUS Chromebook CM1406 / Google tarkin
+;
+; ATTENTION : le Hardware ID ci-dessous est un PLACEHOLDER. Le remplacer
+; par l'ID ACPI (_HID/_CID) du nœud GPU mediatek,mt8189-mali relevé dans
+; le DSDT de la machine (étape 1 de docs/roadmap.md).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Display
+ClassGuid   = {4d36e968-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/30/2026,0.1.0.0
+CatalogFile = gpu_mali.cat
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = MaliDevices, NTarm64
+
+[MaliDevices.NTarm64]
+%MaliG57.DeviceDesc% = Mali_G57, ACPI\VEN_MTK&DEV_9093
+
+[Mali_G57]
+CopyFiles   = Mali_DriverFiles
+AddReg      = Mali_AddReg
+
+[Mali_DriverFiles]
+gpu_mali.sys
+
+[Mali_AddReg]
+HKR,, "InstalledDisplayDrivers", %REG_MULTI_SZ%, "gpu_mali.dll"
+
+[DestinationDirs]
+Mali_DriverFiles = 12, Drivers
+
+[SourceDisksNames]
+1 = %DiskName%,, ""
+
+[SourceDisksFiles]
+gpu_mali.sys = 1,
+
+[Strings]
+ProviderName      = "pilotes-cm1406"
+MaliG57.DeviceDesc = "ARM Mali-G57 MC2 (MT8189) WDDM 3.0 Miniport"
+DiskName          = "CM1406 Graphics Driver Disk"
+REG_MULTI_SZ      = 0x00010000
