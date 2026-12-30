@@ -64,6 +64,7 @@
 #define RDMA_ENGINE_EN          (1u << 0)
 #define RDMA_MODE_MEMORY        (1u << 1)
 #define RDMA_FRAME_END_INT      (1u << 2)
+#define RDMA_FIFO_UNDERFLOW_EN  (1u << 31)
 #define MEM_MODE_INPUT_FORMAT_ARGB8888   (0x003u << 4)
 #define MEM_MODE_INPUT_FORMAT_RGBA8888   (0x002u << 4)
 #define RDMA_FIFO_SIZE(r)       (1920)                       /* mt8189_rdma_driver_data */

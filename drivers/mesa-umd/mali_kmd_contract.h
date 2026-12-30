@@ -41,38 +41,39 @@ typedef struct _MALI_ESC_HEADER {
     /* structures op specifiques suivent */
 } MALI_ESC_HEADER, *PMALI_ESC_HEADER;
 
-typedef struct _MALI_ESC_QUERY {
+typedef struct _MALI_QUERY_PARAMS {
     MALI_ESC_HEADER Hdr;
     UINT32  GpuId;          /* 0x9093 attendu */
     UINT32  Revision;
     UINT32  ShaderCores;
     UINT32  JobSlots;
     UINT32  ContractVersion;
-} MALI_ESC_QUERY, *PMALI_ESC_QUERY;
+} MALI_QUERY_PARAMS, *PMALI_QUERY_PARAMS;
 
-typedef struct _MALI_ESC_ALLOC {
+typedef struct _MALI_ALLOC_PARAMS {
     MALI_ESC_HEADER Hdr;
     UINT64  Size;
     UINT64  Flags;          /* bit0 = GPU readable, bit1 = writable, bit2 = exec */
     UINT64  VmaOut;         /* VA GPU attribue (AS0) */
     UINT64  WddmHandleOut;  /* handle allocation WDDM (interop D3D) */
-} MALI_ESC_ALLOC, *PMALI_ESC_ALLOC;
+} MALI_ALLOC_PARAMS, *PMALI_ALLOC_PARAMS;
 
-typedef struct _MALI_ESC_MAP {
+typedef struct _MALI_MAP_PARAMS {
     MALI_ESC_HEADER Hdr;
-    UINT64  Vma;
-    UINT64  PhysicalAddress;
+    UINT64  Vma;            /* VA GPU demande ; 0 = attribution automatique */
+    UINT64  PhysicalAddress;/* physique contigue (VA systeme du KMD accepte) */
     UINT64  Size;
     UINT32  Memattr;        /* 0=NC, 1=WB, 2=passthrough */
     UINT32  Writable;
-} MALI_ESC_MAP, *PMALI_ESC_MAP;
+    UINT64  VmaOut;         /* out : VA GPU reellement attribue */
+} MALI_MAP_PARAMS, *PMALI_MAP_PARAMS;
 
-typedef struct _MALI_ESC_FENCE {
+typedef struct _MALI_FENCE_PARAMS {
     MALI_ESC_HEADER Hdr;
     UINT64  SignalAddress;  /* adresse d'un bloc ALLOC */
     UINT64  SignalValue;
     UINT64  FenceIdOut;
-} MALI_ESC_FENCE, *PMALI_ESC_FENCE;
+} MALI_FENCE_PARAMS, *PMALI_FENCE_PARAMS;
 
 /* Le job chain Valhall envoye par SubmitCommand :
  *   DmaBufferPhysicalAddress = descripteur de tache (64 octets, voir

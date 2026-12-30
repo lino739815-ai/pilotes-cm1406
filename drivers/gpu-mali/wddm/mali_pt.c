@@ -77,7 +77,7 @@ static NTSTATUS PtAllocTable(OUT PMDL *MdlOut, OUT PVOID *VaOut, OUT PHYSICAL_AD
     return STATUS_SUCCESS;
 }
 
-NTSTATUS MaliPtInit(OUT PMALI_AS As)
+NTSTATUS MaliPtInit(OUT PMALI_AS *As)
 {
     PMALI_PT_IMPL impl;
     NTSTATUS st;
@@ -107,7 +107,7 @@ NTSTATUS MaliPtInit(OUT PMALI_AS As)
     return STATUS_SUCCESS;
 }
 
-VOID MaliPtCleanup(IN OUT PMALI_AS As)
+VOID MaliPtCleanup(IN OUT PMALI_AS *As)
 {
     PMALI_PT_IMPL impl = PT_OF(*As);
     ULONG i;
@@ -129,7 +129,15 @@ VOID MaliPtCleanup(IN OUT PMALI_AS As)
     *As = NULL;
 }
 
-NTSTATUS MaliPtMap(IN OUT PMALI_AS As,
+static NTSTATUS MaliPtMapLocked(IN PMALI_PT_IMPL Impl,
+                                IN UINT64 VaBase,
+                                IN PHYSICAL_ADDRESS PhysBase,
+                                IN SIZE_T Size,
+                                IN MALI_PT_MEMATTR Memattr,
+                                IN BOOLEAN Writable,
+                                IN BOOLEAN Shareable);
+
+NTSTATUS MaliPtMap(IN PMALI_AS As,
                    IN UINT64 VaBase,
                    IN PHYSICAL_ADDRESS PhysBase,
                    IN SIZE_T Size,
@@ -137,7 +145,24 @@ NTSTATUS MaliPtMap(IN OUT PMALI_AS As,
                    IN BOOLEAN Writable,
                    IN BOOLEAN Shareable)
 {
-    PMALI_PT_IMPL impl = PT_OF(*As);
+    PMALI_PT_IMPL impl = (PMALI_PT_IMPL)As;
+    NTSTATUS st;
+
+    KeAcquireGuardedMutex(&impl->Lock);
+    st = MaliPtMapLocked(impl, VaBase, PhysBase, Size, Memattr, Writable, Shareable);
+    KeReleaseGuardedMutex(&impl->Lock);
+    return st;
+}
+
+static NTSTATUS MaliPtMapLocked(IN PMALI_PT_IMPL Impl,
+                                IN UINT64 VaBase,
+                                IN PHYSICAL_ADDRESS PhysBase,
+                                IN SIZE_T Size,
+                                IN MALI_PT_MEMATTR Memattr,
+                                IN BOOLEAN Writable,
+                                IN BOOLEAN Shareable)
+{
+    PMALI_PT_IMPL impl = Impl;
     NTSTATUS st = STATUS_SUCCESS;
     SIZE_T mapped = 0;
     ULONG i;
@@ -150,7 +175,6 @@ NTSTATUS MaliPtMap(IN OUT PMALI_AS As,
     if ((VaBase & 0xfff) || (PhysBase.QuadPart & 0xfff) || (Size & 0xfff))
         return STATUS_INVALID_PARAMETER;
 
-    KeAcquireGuardedMutex(&impl->Lock);
     while (mapped < Size) {
         UINT64 va = VaBase + mapped;
         UINT64 pa = PhysBase.QuadPart + mapped;
@@ -191,7 +215,6 @@ NTSTATUS MaliPtMap(IN OUT PMALI_AS As,
             impl->L2Pages[i]->Dirty = FALSE;
         }
     }
-    KeReleaseGuardedMutex(&impl->Lock);
     return st;
 }
 
@@ -200,7 +223,7 @@ NTSTATUS MaliPtInstall(IN PMALI_AS As,
                        IN BOOLEAN ForceAarch64Pgtbl,
                        IN PUCHAR MmioBase)
 {
-    PMALI_PT_IMPL impl = PT_OF(*As);
+    PMALI_PT_IMPL impl = (PMALI_PT_IMPL)As;
     volatile ULONG32 *mmio = (volatile ULONG32 *)MmioBase;
     ULONG64 transcfg;
 
@@ -228,6 +251,32 @@ NTSTATUS MaliPtInstall(IN PMALI_AS As,
             break;
     }
     return STATUS_SUCCESS;
+}
+
+NTSTATUS MaliPtMapMdl(IN PMALI_AS As,
+                      IN UINT64 VaBase,
+                      IN PMDL Mdl,
+                      IN MALI_PT_MEMATTR Memattr,
+                      IN BOOLEAN Writable,
+                      IN BOOLEAN Shareable)
+{
+    PMALI_PT_IMPL impl = (PMALI_PT_IMPL)As;
+    NTSTATUS st = STATUS_SUCCESS;
+    ULONG i, npages = (Mdl->ByteCount + PAGE_SIZE - 1) >> PAGE_SHIFT;
+    PPFN_NUMBER pages = (PPFN_NUMBER)(Mdl + 1);
+
+    KeAcquireGuardedMutex(&impl->Lock);
+    for (i = 0; i < npages; i++) {
+        PHYSICAL_ADDRESS pa;
+        pa.QuadPart = (LONGLONG)pages[i];
+        pa.QuadPart <<= PAGE_SHIFT;
+        st = MaliPtMapLocked(impl, VaBase + (UINT64)i * PAGE_SIZE, pa,
+                             PAGE_SIZE, Memattr, Writable, Shareable);
+        if (!NT_SUCCESS(st))
+            break;
+    }
+    KeReleaseGuardedMutex(&impl->Lock);
+    return st;
 }
 
 VOID MaliPtFlush(IN ULONG AddressSpace, IN PUCHAR MmioBase)

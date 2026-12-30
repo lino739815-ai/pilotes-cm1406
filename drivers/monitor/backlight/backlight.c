@@ -17,6 +17,7 @@
 
 #include <ntddk.h>
 #include <wdf.h>
+#include "backlight.h"
 
 #define DEVICE_NAME L"\\Device\\Cm1406Backlight"
 #define DOS_NAME    L"\\DosDevices\\Cm1406Backlight"

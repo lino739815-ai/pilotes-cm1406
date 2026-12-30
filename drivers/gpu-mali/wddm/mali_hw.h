@@ -119,6 +119,7 @@
 #define GPU_IRQ_MASK_ALL            (GPU_IRQ_FAULT | GPU_IRQ_MULTIPLE_FAULT | \
                                      GPU_IRQ_RESET_COMPLETED | GPU_IRQ_POWER_CHANGED | \
                                      GPU_IRQ_POWER_CHANGED_ALL | GPU_IRQ_CLEAN_CACHES_DONE)
+#define GPU_IRQ_MASK_ERROR          (GPU_IRQ_FAULT | GPU_IRQ_MULTIPLE_FAULT)
 
 /* Commandes GPU */
 #define GPU_CMD_SOFT_RESET          0x01
