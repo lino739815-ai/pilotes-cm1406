@@ -18,7 +18,8 @@
  */
 
 #include <ntddk.h>
-#include <d3dkmddi.h>
+/* La chaine WDDM officielle (windef -> d3dkmddi -> dispmprt) est dans mali_dd.h :
+ * inclure d3dkmddi.h en direct AVANT windef.h laisse UINT indefini (d3dukmdt.h). */
 #include "mali_dd.h"
 #include "mali_kmd_contract.h"
 

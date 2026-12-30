@@ -34,12 +34,27 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path logs | Out-Null
 
-          # Les outils WDK host (stampinf, inf2cat, signtool) ne sont pas sur le
-          # PATH par defaut avec les packages NuGet : localisation + prepend PATH.
-          $tools = Get-ChildItem packages -Recurse -Include stampinf.exe,inf2cat.exe,signtool.exe,InfVerif.dll,InfVerif.exe,infverif.exe -ErrorAction SilentlyContinue
-          foreach ($t in $tools) { $env:PATH = "$($t.DirectoryName);$env:PATH" }
+          # Les outils WDK host (stampinf, inf2cat, signtool, InfVerif) ne sont pas
+          # sur le PATH par defaut avec les packages NuGet : localisation + prepend.
+          # InfVerif.dll est chargee via le chemin relatif x86\InfVerif.dll : on
+          # prepend donc aussi le repertoire PARENT du fichier trouve.
+          $tools = @()
+          foreach ($root in @("packages", "C:\Program Files (x86)\Windows Kits\10\bin")) {
+            if (Test-Path $root) {
+              $tools += Get-ChildItem $root -Recurse -Include stampinf.exe,inf2cat.exe,signtool.exe,InfVerif.dll,infverif.exe -ErrorAction SilentlyContinue
+            }
+          }
+          $tools = $tools | Sort-Object FullName -Unique
+          foreach ($t in $tools) {
+            $env:PATH = "$($t.DirectoryName);$env:PATH"
+            $parent = $t.Directory.Parent.FullName
+            if ($parent) { $env:PATH = "$parent;$env:PATH" }
+          }
           Write-Host "Outils WDK localises :"
           $tools | ForEach-Object { Write-Host $_.FullName }
+          if (-not ($tools | Where-Object { $_.Name -like '*nfVerif*' })) {
+            Write-Output "::warning::InfVerif.dll introuvable dans packages\ ni Windows Kits\10\bin — verification INF a risque d'echouer"
+          }
 
           $projects = @(
             "drivers\gpu-mali\wddm\gpu_mali.vcxproj",
