@@ -1,4 +1,4 @@
-name: Build pilotes graphiques (ARM64)
+name: Build pilotes graphiques (WDK NuGet, ARM64)
 
 on:
   push:
@@ -12,46 +12,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installer le WDK (choco)
+      - name: Restaurer les packages WDK/SDK NuGet officiels (10.0.26100.6584, VS2022)
+        shell: pwsh
+        run: nuget restore .\packages.config -PackagesDirectory .\packages\
+
+      - name: Verifier le package WDK
+        id: wdk
         shell: pwsh
         run: |
-          try {
-            choco install windowsdriverkit10 --no-progress -y
-          } catch {
-            Write-Warning "choco WDK indisponible : le build reste best-effort."
+          $props = "packages\Microsoft.Windows.WDK.arm64.10.0.26100.6584\build\native\Microsoft.Windows.WDK.arm64.props"
+          if (Test-Path $props) {
+            Write-Host "WDK NuGet present : $props"
+          } else {
+            Write-Warning "WDK NuGet absent : restore a echoue, build impossible."
+            exit 1
           }
-        continue-on-error: true
 
       - name: Ajouter msbuild au PATH
         uses: microsoft/setup-msbuild@v2
 
-      - name: Verifier le WDK
-        id: wdk
+      - name: Build gpu_mali.vcxproj (miniport WDDM Mali-G57)
         shell: pwsh
-        run: |
-          $inc = "C:\Program Files (x86)\Windows Kits\10\Include"
-          if (Test-Path $inc) {
-            Write-Host "WDK present : $inc"
-            "found=true" >> $env:GITHUB_OUTPUT
-          } else {
-            Write-Warning "WDK absent : on ne peut pas compiler les .sys ici."
-            "found=false" >> $env:GITHUB_OUTPUT
-          }
+        run: msbuild drivers\gpu-mali\wddm\gpu_mali.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m "/bl:logs\gpu_mali.binlog" "/flp:logfile=logs\gpu_mali.log;verbosity=normal"
 
-      - name: Build gpu_mali.sln (miniport WDDM Mali-G57)
-        if: steps.wdk.outputs.found == 'true'
+      - name: Build display.vcxproj (KMDF diagnostique DDP)
         shell: pwsh
-        run: msbuild drivers\gpu-mali\wddm\gpu_mali.sln /p:Configuration=Release /p:Platform=ARM64 /m
+        run: msbuild drivers\display\kmdf\display.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m "/bl:logs\display.binlog" "/flp:logfile=logs\display.log;verbosity=normal"
 
-      - name: Build display.sln (KMDF diagnostique DDP)
-        if: steps.wdk.outputs.found == 'true'
+      - name: Build backlight.vcxproj (eDP PWM backlight)
         shell: pwsh
-        run: msbuild drivers\display\kmdf\display.sln /p:Configuration=Release /p:Platform=ARM64 /m
-
-      - name: Build backlight.sln (eDP backlight)
-        if: steps.wdk.outputs.found == 'true'
-        shell: pwsh
-        run: msbuild drivers\monitor\backlight\backlight.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m
+        run: msbuild drivers\monitor\backlight\backlight.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m "/bl:logs\backlight.binlog" "/flp:logfile=logs\backlight.log;verbosity=normal"
 
       - name: Collecter les artefacts
         if: always()
@@ -59,16 +49,18 @@ jobs:
         run: |
           $dest = "artifacts"
           New-Item -ItemType Directory -Force -Path $dest | Out-Null
-          Get-ChildItem -Recurse -Include *.sys,*.inf,*.cat,*.dll -ErrorAction SilentlyContinue |
-            Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' -or $_.FullName -match '\\(ARM64|Release)' } |
-            Copy-Item -Destination $dest -ErrorAction SilentlyContinue
-          Get-ChildItem $dest | ForEach-Object { Write-Host $_.Name }
+          Get-ChildItem -Recurse -Include *.sys,*.inf,*.cat,*.dll,*.map -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\(ARM64|Release)\\' -and $_.FullName -notmatch '\\obj\\' } |
+            Copy-Item -Destination $dest -Force -ErrorAction SilentlyContinue
+          Get-ChildItem $dest -ErrorAction SilentlyContinue | ForEach-Object { Write-Host $_.Name }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: drivers-arm64
-          path: artifacts/
+          name: drivers-arm64-wdk
+          path: |
+            logs/
+            artifacts/
           if-no-files-found: warn
 
   syntax-linux:
