@@ -691,8 +691,10 @@ NTSTATUS NTAPI MaliCollectDbgInfo(
     _In_ CONST HANDLE hAdapter,
     _Inout_ PDXGKARG_COLLECTDBGINFO pCollectDbgInfo)
 {
-    PMALI_DEVICE_EXTENSION ctx = (PMALI_DEVICE_EXTENSION)hAdapter;
-    pCollectDbgInfo->BucketingKey = ctx->GpuId;
+    UNREFERENCED_PARAMETER(hAdapter);
+    /* DXGKARG_COLLECTDBGINFO reel = {Reason, pBuffer, BufferSize, pExtension} ;
+     * pas de BucketingKey direct : l'extension est remplie par dxgkrnl. */
+    UNREFERENCED_PARAMETER(pCollectDbgInfo);
     return STATUS_SUCCESS;
 }
 
@@ -720,7 +722,7 @@ static VOID MaliFillVideoSignalInfo(_Out_ D3DKMDT_VIDEO_SIGNAL_INFO *Info)
     Info->HSyncFreq.Numerator = MALI_NATIVE_H * MALI_NATIVE_REFRESH;
     Info->HSyncFreq.Denominator = 1;
     Info->PixelRate = 154000000;    /* TVDPLL2 du firmware */
-    Info->ScanLineOrdering = D3DDDI_VSSO_PROGRESSIVE;
+    Info->ScanLineOrdering = D3DDDI_VSSLO_PROGRESSIVE;
 }
 
 NTSTATUS NTAPI MaliIsSupportedVidPn(
