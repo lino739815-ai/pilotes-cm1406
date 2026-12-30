@@ -1,20 +1,20 @@
-# drivers/ — index des blocs graphiques
+# Pilotes graphiques du CM1406 — index des blocs
 
-Deux blocs, et seulement deux. Tout ce qui est graphique est ici.
+Tous en ARM64, tous ciblés Windows 11 sur tarkin (MT8189).
 
-| Bloc | Dossier | Matériel | État |
+| Bloc | Pilote | Rôle | État |
 |---|---|---|---|
-| GPU | [`gpu-mali/`](gpu-mali/docs.md) | ARM Mali-G57 MC2 (Bifrost) | Squelette WDDM 3.0 : énumération + chemin display-only. Accélération à venir. |
-| Affichage | [`display/`](display/docs.md) | Contrôleur MT8189 (DISP_OVL/RDMA) + eDP | Squelette KMDF : mapping des registres, pipeline à programmer. |
+| `gpu-mali/wddm/` | `gpu_mali.sys` (WDDM 2.1 miniport) | GPU Mali-G57 MC2 **+ scanout DDP** : Job Manager Valhall, MMU AArch64-4K AS0, allocations VidPN, present | écrit, jamais compilé |
+| `display/kmdf/` | `display.sys` (KMDF) | Diagnostique du chemin DDP (`GUID_DEVINTERFACE_CM1406_DISPLAY`) | écrit, jamais compilé |
+| `monitor/backlight/` | `backlight.sys` (KMDF) | Backlight eDP via `disp_pwm0` (IOCTL set/query) | écrit, jamais compilé |
+| `mesa-umd/` | `mali_umd.dll` / `vulkan_mtk.dll` (à produire) | Contrat KMD↔UMD + plan de port Mesa (panvk/panfrost) | contrat + plan, port à faire |
 
-## Convention
-
-Un dossier par bloc. Dans chaque dossier :
-
-- `docs.md` — la fiche : Windows fournit-il déjà quelque chose ? verdict ?
-- `hardware.md` — adresses, IRQ, horloges, alimentations, **avec la source
-  de chaque valeur**.
-- le code du pilote (`.c`, `.inf`, `.vcxproj`, `.sln`) dans un sous-dossier
-  nommé d'après le modèle (ici `wddm/` et `kmdf/`).
-
-Rien d'autre à la racine de `drivers/`.
+Conventions :
+- **L'affichage vit dans le miniport** (`mali_display.c`) : WDDM exige un
+  adaptateur unique. `display.sys` n'est qu'un outil de terrain.
+- Chaque valeur de registre est tracée dans le `hardware.md` du bloc avec
+  sa source (DTS mainline/quigon, patchs, panfrost).
+- Les IDs ACPI viennent du DSDT : `tools/dsdt-dump.ps1` avant toute
+  installation.
+- Pas de code GPL copié : les offsets de registres sont des constantes
+  matérielles, le code C est écrit ici (MIT).

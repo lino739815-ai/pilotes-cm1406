@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: MIT
+/* backlight.h - interface utilisateur du pilote backlight CM1406 */
+
+#ifndef _BACKLIGHT_H_
+#define _BACKLIGHT_H_
+
+#define IOCTL_CM1406_BACKLIGHT_SET \
+    CTL_CODE(FILE_DEVICE_UNKNOWN, 0x811, METHOD_BUFFERED, FILE_ANY_ACCESS)
+#define IOCTL_CM1406_BACKLIGHT_QUERY \
+    CTL_CODE(FILE_DEVICE_UNKNOWN, 0x812, METHOD_BUFFERED, FILE_ANY_ACCESS)
+
+#endif /* _BACKLIGHT_H_ */

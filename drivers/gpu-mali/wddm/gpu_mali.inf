@@ -1,10 +1,11 @@
 ;
-; gpu_mali.inf — Miniport WDDM 3.0 pour ARM Mali-G57 MC2 (MT8189)
+; gpu_mali.inf — Miniport WDDM pour ARM Mali-G57 MC2 (MT8189)
 ; ASUS Chromebook CM1406 / Google tarkin
 ;
-; ATTENTION : le Hardware ID ci-dessous est un PLACEHOLDER. Le remplacer
-; par l'ID ACPI (_HID/_CID) du nœud GPU mediatek,mt8189-mali relevé dans
-; le DSDT de la machine (étape 1 de docs/roadmap.md).
+; Hardware ID : le GPU du tarkin est declare au DTS "mediatek,mt8189-mali"
+; (ID produit 0x9093). Sous Windows/UEFI, l'ID depend du DSDT : relever
+; le nœud avec tools/dsdt-dump.ps1 (recherche "MTK9093", "_HID") et
+; ajuster la ligne ci-dessous si necessaire.
 ;
 
 [Version]
@@ -12,7 +13,7 @@ Signature   = "$WINDOWS NT$"
 Class       = Display
 ClassGuid   = {4d36e968-e325-11ce-bfc1-08002be10318}
 Provider    = %ProviderName%
-DriverVer   = 12/30/2026,0.1.0.0
+DriverVer   = 12/30/2026,0.2.0.0
 CatalogFile = gpu_mali.cat
 PnpLockdown = 1
 
@@ -21,16 +22,20 @@ PnpLockdown = 1
 
 [MaliDevices.NTarm64]
 %MaliG57.DeviceDesc% = Mali_G57, ACPI\VEN_MTK&DEV_9093
+%MaliG57.DeviceDesc% = Mali_G57, ACPI\MTK9093
 
 [Mali_G57]
-CopyFiles   = Mali_DriverFiles
-AddReg      = Mali_AddReg
+CopyFiles = Mali_DriverFiles
+AddReg    = Mali_AddReg
 
 [Mali_DriverFiles]
 gpu_mali.sys
 
 [Mali_AddReg]
-HKR,, "InstalledDisplayDrivers", %REG_MULTI_SZ%, "gpu_mali.dll"
+; le miniport gere aussi le scanout (chemin OVL0/RDMA0/DVO0) : pas d'UMD
+; D3D externe au premier plan ; l'ICD Vulkan est livre separement
+; (drivers/mesa-umd/).
+HKR,, "InstalledDisplayDrivers", %REG_MULTI_SZ%, "mali_umd.dll"
 
 [DestinationDirs]
 Mali_DriverFiles = 12, Drivers
@@ -42,7 +47,7 @@ Mali_DriverFiles = 12, Drivers
 gpu_mali.sys = 1,
 
 [Strings]
-ProviderName      = "pilotes-cm1406"
-MaliG57.DeviceDesc = "ARM Mali-G57 MC2 (MT8189) WDDM 3.0 Miniport"
-DiskName          = "CM1406 Graphics Driver Disk"
-REG_MULTI_SZ      = 0x00010000
+ProviderName       = "pilotes-cm1406"
+MaliG57.DeviceDesc = "ARM Mali-G57 MC2 (MT8189) Graphics Driver"
+DiskName           = "CM1406 Graphics Driver Disk"
+REG_MULTI_SZ       = 0x00010000

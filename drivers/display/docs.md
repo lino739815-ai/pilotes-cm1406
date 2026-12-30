@@ -1,44 +1,25 @@
-# display — Contrôleur d'affichage MT8189 (DDP) + dalle eDP
+# Bloc display — diagnostique du chemin DDP/eDP MT8189
 
-Chemin d'affichage interne du CM1406 : le moteur **DDP** (Display Data Path)
-du MT8189 alimente une dalle **eDP** (avec rétroéclairage piloté par le
-contrôleur EC/PWM).
+`display.sys` (KMDF) : **outil de terrain**, pas le pilote de scanout.
+Le scanout réel vit dans le miniport (`drivers/gpu-mali/wddm/mali_display.c`)
+car WDDM exige un adaptateur unique.
 
-Chaîne du noyau Linux (ChromiumOS 6.6 / série mainline MT8189) :
+## Fichiers
 
-```
-framebuffer → DISP_OVL0 → DISP_RDMA0 → COMP0_OUT_CB4 → eDP → dalle interne
-```
-
-(chemin secondaire `ext` : `OVL1 → RDMA1 → COMP0_OUT_CB5`).
-
-## Windows fournit-il déjà un pilote ?
-
-Non. Windows 11 ARM64 ne connaît ni le DDP MediaTek ni l'eDP du MT8189.
-Sur Windows, l'affichage est la responsabilité du **miniport WDDM** : il
-n'existe pas de « pilote d'affichage » KMDF indépendant qui puisse
-alimenter le bureau Windows.
-
-## Verdict
-
-Ce dossier contient le pilote de base du contrôleur d'affichage, à faire
-évoluer puis à **intégrer dans le miniport WDDM** (`drivers/gpu-mali/wddm`)
-pour former un seul pilote graphique. À court terme, il sert à valider
-le balayage d'un framebuffer de test (étape 2 de la feuille de route).
-
-## Contenu
-
-| Fichier | Rôle |
+| Fichier | Contenu |
 |---|---|
-| `hardware.md` | Pipeline DDP, eDP, horloges, alimentations — avec sources |
-| `kmdf/display.c` | Pilote KMDF : mapping des registres DDP, initialisation à compléter |
-| `kmdf/display.inf` | Paquet d'installation |
-| `kmdf/display.vcxproj`, `kmdf/display.sln` | Projet Visual Studio 2022 + WDK, ARM64 |
+| `kmdf/display.c` | KMDF : mapping mmsys/mutex/OVL0/RDMA0/DVO0, IOCTL de lecture d'état |
+| `kmdf/display.h` | `GUID_DEVINTERFACE_CM1406_DISPLAY`, struct `DISPLAY_HW_INFO`, IOCTL 0x810 |
+| `kmdf/disp_hw.h` | Fenêtres MMIO + IRQ réelles du chemin display |
+| `kmdf/display.inf` | Paquet, HID `ACPI\VEN_MTK&DEV_DDP0` (placeholder, à confirmer DSDT) |
 
-## Références
+## Usage
 
-- `drivers/gpu/drm/mediatek/` : `mtk_drm_drv.c` (chemins `mt8189_mtk_ddp_main`
-  et `mt8189_mtk_ddp_ext`), `mtk_disp_ovl.c`, `mtk_disp_rdma.c`, `mtk_drm_ddp.c`.
-- `coreboot/src/soc/mediatek/mt8189/mtcmos.c` : alimentation du sous-système
-  d'affichage (`mtcmos_display_power_on`).
-- `coreboot/src/soc/mediatek/common/display.c` : paramètres du panneau.
+Ouvrir `\\DosDevices\\Cm1406Display`, envoyer `IOCTL_CM1406_DISPLAY_QUERY`
+et lire : `Ovl0En` (0x14002000+0x000c), `Rdma0En` (0x14006000+0x0010),
+`MutexSof` (attendu 0x285 = 5 | 5<<7), `MutexMod0` (bits 0, 4, 21),
+`Ovl0Out0Mout` (0x14000000+0xc10, attendu BIT(1)), `CompCb4Mout`
+(+0xd80, attendu BIT(1)), `Dvo0En`.
+
+Ces valeurs permettent de vérifier en 1 IOCTL si le chemin firmware/mmsys
+est dans l'état attendu avant de chercher un problème d'affichage.

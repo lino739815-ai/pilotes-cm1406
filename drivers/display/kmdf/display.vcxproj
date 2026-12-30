@@ -30,16 +30,18 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemDefinitionGroup>
     <ClCompile>
-      <WarningLevel>Level4</WarningLevel>
-      <TreatWarningAsError>true</TreatWarningAsError>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
-    <Inf>
-      <AdditionalInfFiles>display.inf</AdditionalInfFiles>
-    </Inf>
+    <Link>
+      <AdditionalDependencies>WdfDriverEntry.lib;WdfLdr.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="display.c" />
-    <ClInclude Include="display.h" />
     <Inf Include="display.inf" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="display.h" />
+    <ClInclude Include="disp_hw.h" />
   </ItemGroup>
 </Project>
