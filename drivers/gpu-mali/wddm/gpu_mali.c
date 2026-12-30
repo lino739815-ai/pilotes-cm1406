@@ -816,9 +816,9 @@ NTSTATUS NTAPI MaliEnumVidPnCofuncModality(
                 mode->Type = D3DKMDT_RMT_GRAPHICS;
                 mode->Format.Graphics.PrimSurfSize.cx = MALI_NATIVE_W;
                 mode->Format.Graphics.PrimSurfSize.cy = MALI_NATIVE_H;
-                mode->Format.Graphics.VisiblePixelSize.cx = MALI_NATIVE_W;
-                mode->Format.Graphics.VisiblePixelSize.cy = MALI_NATIVE_H;
-                mode->Format.Graphics.PinFormat = D3DDDIFMT_A8R8G8B8;
+                mode->Format.Graphics.VisibleRegionSize.cx = MALI_NATIVE_W;
+                mode->Format.Graphics.VisibleRegionSize.cy = MALI_NATIVE_H;
+                mode->Format.Graphics.PixelFormat = D3DDDIFMT_A8R8G8B8;
                 st = srcIface->pfnAddMode(hSrcModeSet, mode);
                 if (!NT_SUCCESS(st))
                     srcIface->pfnReleaseModeInfo(hSrcModeSet, mode);
@@ -836,9 +836,9 @@ NTSTATUS NTAPI MaliEnumVidPnCofuncModality(
                     mode->Type = D3DKMDT_RMT_GRAPHICS;
                     mode->Format.Graphics.PrimSurfSize.cx = MALI_NATIVE_W;
                     mode->Format.Graphics.PrimSurfSize.cy = MALI_NATIVE_H;
-                    mode->Format.Graphics.VisiblePixelSize.cx = MALI_NATIVE_W;
-                    mode->Format.Graphics.VisiblePixelSize.cy = MALI_NATIVE_H;
-                    mode->Format.Graphics.PinFormat = D3DDDIFMT_A8R8G8B8;
+                    mode->Format.Graphics.VisibleRegionSize.cx = MALI_NATIVE_W;
+                    mode->Format.Graphics.VisibleRegionSize.cy = MALI_NATIVE_H;
+                    mode->Format.Graphics.PixelFormat = D3DDDIFMT_A8R8G8B8;
                     srcIface->pfnAddMode(hSrcModeSet, mode);
                 }
                 st = vidpn->pfnAssignSourceModeSet(pEnumCofuncModality->hConstrainingVidPn,
@@ -987,7 +987,7 @@ NTSTATUS NTAPI MaliPresentDisplayOnly(
         pPresentDisplayOnly->pfnPresentDisplayOnlyProgress(hAdapter,
             &(DXGKARGCB_PRESENT_DISPLAYONLY_PROGRESS){
                 .VidPnSourceId = pPresentDisplayOnly->VidPnSourceId,
-                .ProgressId = DXGK_PRESENT_DISPLAY_ONLY_PROGRESS_ID_COMPLETE});
+                .ProgressId = DXGK_PRESENT_DISPLAYONLY_PROGRESS_ID_COMPLETE});
     return STATUS_SUCCESS;
 }
 
