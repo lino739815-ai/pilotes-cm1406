@@ -8,18 +8,18 @@ on:
 
 jobs:
   wdk:
-    runs-on: windows-latest
+    runs-on: windows-2025-vs2026
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restaurer les packages WDK/SDK NuGet officiels (10.0.26100.6584, VS2022)
+      - name: Restaurer les packages WDK/SDK NuGet officiels (10.0.28000.3231, VS2022)
         shell: pwsh
         run: nuget restore .\packages.config -PackagesDirectory .\packages\
 
       - name: Verifier le package WDK
         shell: pwsh
         run: |
-          $props = "packages\Microsoft.Windows.WDK.arm64.10.0.26100.6584\build\native\Microsoft.Windows.WDK.arm64.props"
+          $props = "packages\Microsoft.Windows.WDK.arm64.10.0.28000.3231\build\native\Microsoft.Windows.WDK.arm64.props"
           if (-not (Test-Path $props)) {
             Write-Warning "WDK NuGet absent : restore a echoue, build impossible."
             exit 1
