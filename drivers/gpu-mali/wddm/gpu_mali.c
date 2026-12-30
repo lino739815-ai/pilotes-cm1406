@@ -1140,7 +1140,11 @@ NTSTATUS DriverEntry(
     init.DxgkDdiUpdateActiveVidPnPresentPath     = MaliUpdateActiveVidPnPresentPath;
     init.DxgkDdiSetVidPnSourceAddress            = MaliSetVidPnSourceAddress;
     init.DxgkDdiSetVidPnSourceVisibility         = MaliSetVidPnSourceVisibility;
-    init.DxgkDdiPresentDisplayOnly               = MaliPresentDisplayOnly;
+    /* DxgkDdiPresentDisplayOnly n'existe PAS dans DRIVER_INITIALIZATION_DATA :
+     * il appartient a KMDDOD_INITIALIZATION_DATA (drivers display-only). Un KMD
+     * complet fait son present via DxgkDdiPresent / SetVidPnSourceAddress
+     * (cf. render-only-sample de Microsoft qui assigne DxgkDdiPresent).
+     * MaliPresentDisplayOnly reste implementee (KMDDOD) mais n'est pas assignee. */
     init.DxgkDdiControlInterrupt                 = MaliControlInterrupt;
     init.DxgkDdiGetScanLine                      = MaliGetScanLine;
     init.DxgkDdiSetPointerPosition               = MaliSetPointerPosition;
