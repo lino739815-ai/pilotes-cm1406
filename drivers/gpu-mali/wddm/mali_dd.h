@@ -7,8 +7,22 @@
 #ifndef _MALI_DD_H_
 #define _MALI_DD_H_
 
+/* Chaine d'inclusion officielle d'un miniport WDDM (cf. video/KMDOD bdd.hxx
+ * de microsoft/Windows-driver-samples) : ntddk -> windef (UINT, FAR) ->
+ * d3dkmddi -> dispmprt (DRIVER_INITIALIZATION_DATA, DXGK_DDI_TABLE_VERSION).
+ * Sous gcc (tools/gcc-stubs), windef/winerror/dispmprt sont des stubs vides :
+ * ntddk.h et d3dkmddi.h stubs portent les declarations. */
 #include <ntddk.h>
+
+#ifndef FAR
+#define FAR
+#endif
+
+#include <windef.h>
+#include <winerror.h>
 #include <d3dkmddi.h>
+#include <dispmprt.h>
+
 #include "mali_hw.h"
 #include "mali_pt.h"
 

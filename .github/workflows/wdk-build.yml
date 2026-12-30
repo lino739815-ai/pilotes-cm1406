@@ -36,7 +36,7 @@ jobs:
 
           # Les outils WDK host (stampinf, inf2cat, signtool) ne sont pas sur le
           # PATH par defaut avec les packages NuGet : localisation + prepend PATH.
-          $tools = Get-ChildItem packages -Recurse -Include stampinf.exe,inf2cat.exe,signtool.exe -ErrorAction SilentlyContinue
+          $tools = Get-ChildItem packages -Recurse -Include stampinf.exe,inf2cat.exe,signtool.exe,InfVerif.dll,InfVerif.exe,infverif.exe -ErrorAction SilentlyContinue
           foreach ($t in $tools) { $env:PATH = "$($t.DirectoryName);$env:PATH" }
           Write-Host "Outils WDK localises :"
           $tools | ForEach-Object { Write-Host $_.FullName }

@@ -22,7 +22,9 @@
 #include "mali_dd.h"
 #include "mali_kmd_contract.h"
 
-#define MALI_WDDM_VERSION       DXGKDDI_INTERFACE_VERSION
+/* Version de la table DDI attendue par DxgkInitialize (dispmprt.h reel) :
+ * DXGK_DDI_TABLE_VERSION — remplace l'ancien MALI_WDDM_VERSION invente. */
+#define MALI_WDDM_VERSION       DXGK_DDI_TABLE_VERSION
 
 #define MALI_NATIVE_W           1920
 #define MALI_NATIVE_H           1200
