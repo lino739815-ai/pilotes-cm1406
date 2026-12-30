@@ -17,31 +17,49 @@ jobs:
         run: nuget restore .\packages.config -PackagesDirectory .\packages\
 
       - name: Verifier le package WDK
-        id: wdk
         shell: pwsh
         run: |
           $props = "packages\Microsoft.Windows.WDK.arm64.10.0.26100.6584\build\native\Microsoft.Windows.WDK.arm64.props"
-          if (Test-Path $props) {
-            Write-Host "WDK NuGet present : $props"
-          } else {
+          if (-not (Test-Path $props)) {
             Write-Warning "WDK NuGet absent : restore a echoue, build impossible."
             exit 1
           }
+          Write-Host "WDK NuGet present : $props"
 
       - name: Ajouter msbuild au PATH
         uses: microsoft/setup-msbuild@v2
 
-      - name: Build gpu_mali.vcxproj (miniport WDDM Mali-G57)
+      - name: Build des 3 pilotes (Release|ARM64) — erreurs exposees en annotations
         shell: pwsh
-        run: msbuild drivers\gpu-mali\wddm\gpu_mali.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m "/bl:logs\gpu_mali.binlog" "/flp:logfile=logs\gpu_mali.log;verbosity=normal"
-
-      - name: Build display.vcxproj (KMDF diagnostique DDP)
-        shell: pwsh
-        run: msbuild drivers\display\kmdf\display.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m "/bl:logs\display.binlog" "/flp:logfile=logs\display.log;verbosity=normal"
-
-      - name: Build backlight.vcxproj (eDP PWM backlight)
-        shell: pwsh
-        run: msbuild drivers\monitor\backlight\backlight.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m "/bl:logs\backlight.binlog" "/flp:logfile=logs\backlight.log;verbosity=normal"
+        run: |
+          New-Item -ItemType Directory -Force -Path logs | Out-Null
+          $projects = @(
+            "drivers\gpu-mali\wddm\gpu_mali.vcxproj",
+            "drivers\display\kmdf\display.vcxproj",
+            "drivers\monitor\backlight\backlight.vcxproj"
+          )
+          $failed = 0
+          foreach ($p in $projects) {
+            $name = [IO.Path]::GetFileNameWithoutExtension($p)
+            Write-Host "===== Build $name ====="
+            & msbuild $p /p:Configuration=Release /p:Platform=ARM64 /m "/flp:logfile=logs\$name.log;verbosity=normal" "/bl:logs\$name.binlog" 2>&1 |
+              ForEach-Object { $_.ToString() } | Write-Host
+            if ($LASTEXITCODE -ne 0) {
+              $failed++
+              Write-Host "===== $name : ECHEC, extraction des erreurs ====="
+              $errs = Select-String -Path "logs\$name.log" -Pattern ":\s+error\s" -ErrorAction SilentlyContinue |
+                      ForEach-Object { $_.Line.Trim() } |
+                      Select-Object -Unique -First 12
+              foreach ($e in $errs) {
+                Write-Output "::error::[$name] $e"
+                Add-Content $env:GITHUB_STEP_SUMMARY "- **$name** : ``$e``"
+              }
+              if (-not $errs) { Write-Output "::error::[$name] build echoue sans ligne d'erreur extraite — voir binlog en artefact" }
+            } else {
+              Write-Host "===== $name : OK ====="
+            }
+          }
+          exit ([int][bool]$failed)
 
       - name: Collecter les artefacts
         if: always()
