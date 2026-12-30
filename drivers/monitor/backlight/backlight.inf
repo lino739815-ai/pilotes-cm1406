@@ -1,0 +1,43 @@
+;
+; backlight.inf — Backlight eDP du CM1406 (MT8189 disp_pwm0)
+;
+; Le PWM est expose au ACPI selon le DSDT (relever avec tools/dsdt-dump.ps1 :
+; chercher "PWM", "Backlight", _CRS de 0x1100e000). Les GPIO 13 (enable) et
+; 25 (alim panel) sont geres par ACPI GpioIo quand le DSDT les liste.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Monitor
+ClassGuid   = {4d36e96e-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/30/2026,0.2.0.0
+CatalogFile = backlight.cat
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = BlDevices, NTarm64
+
+[BlDevices.NTarm64]
+%Cm1406Backlight.DeviceDesc% = Cm1406_Backlight, ACPI\VEN_MTK&DEV_BLPW
+%Cm1406Backlight.DeviceDesc% = Cm1406_Backlight, ACPI\MTKBLPW
+
+[Cm1406_Backlight]
+CopyFiles = Bl_DriverFiles
+
+[Bl_DriverFiles]
+backlight.sys
+
+[DestinationDirs]
+Bl_DriverFiles = 12, Drivers
+
+[SourceDisksNames]
+1 = %DiskName%,, ""
+
+[SourceDisksFiles]
+backlight.sys = 1,
+
+[Strings]
+ProviderName              = "pilotes-cm1406"
+Cm1406Backlight.DeviceDesc = "ASUS CM1406 eDP Backlight (MT8189 disp_pwm0)"
+DiskName                  = "CM1406 Graphics Driver Disk"

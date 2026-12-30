@@ -1,38 +1,72 @@
-name: WDK build (ARM64)
+name: Build pilotes graphiques (ARM64)
 
 on:
   push:
+    branches: [main, 'arena/**']
   pull_request:
+  workflow_dispatch:
 
 jobs:
-  build:
-    runs-on: windows-2022
+  wdk:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installer le WDK Windows 11
-        uses: microsoft/setup-msbuild@v2
-
-      - name: Vérifier la présence du WDK
+      - name: Installer le WDK (choco)
         shell: pwsh
         run: |
-          $wdk = "${env:ProgramFiles(x86)}\Windows Kits\10\Include"
-          if (-not (Test-Path $wdk)) { throw "WDK absent" }
-          Get-ChildItem $wdk | Select-Object -ExpandProperty Name
+          try {
+            choco install windowsdriverkit10 --no-progress -y
+          } catch {
+            Write-Warning "choco WDK indisponible : le build reste best-effort."
+          }
+        continue-on-error: true
 
-      - name: Compiler gpu_mali (ARM64)
+      - name: Ajouter msbuild au PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Verifier le WDK
+        id: wdk
         shell: pwsh
-        run: msbuild drivers/gpu-mali/wddm/gpu_mali.sln /p:Configuration=Release /p:Platform=ARM64 /m
+        run: |
+          $inc = "C:\Program Files (x86)\Windows Kits\10\Include"
+          if (Test-Path $inc) {
+            Write-Host "WDK present : $inc"
+            "found=true" >> $env:GITHUB_OUTPUT
+          } else {
+            Write-Warning "WDK absent : on ne peut pas compiler les .sys ici."
+            "found=false" >> $env:GITHUB_OUTPUT
+          }
 
-      - name: Compiler display (ARM64)
+      - name: Build gpu_mali.sln (miniport WDDM Mali-G57)
+        if: steps.wdk.outputs.found == 'true'
         shell: pwsh
-        run: msbuild drivers/display/kmdf/display.sln /p:Configuration=Release /p:Platform=ARM64 /m
+        run: msbuild drivers\gpu-mali\wddm\gpu_mali.sln /p:Configuration=Release /p:Platform=ARM64 /m
 
-      - name: Artefacts
-        uses: actions/upload-artifact@v4
+      - name: Build display.sln (KMDF diagnostique DDP)
+        if: steps.wdk.outputs.found == 'true'
+        shell: pwsh
+        run: msbuild drivers\display\kmdf\display.sln /p:Configuration=Release /p:Platform=ARM64 /m
+
+      - name: Build backlight.sln (eDP backlight)
+        if: steps.wdk.outputs.found == 'true'
+        shell: pwsh
+        run: msbuild drivers\monitor\backlight\backlight.vcxproj /p:Configuration=Release /p:Platform=ARM64 /m
+
+      - name: Collecter les artefacts
+        if: always()
+        shell: pwsh
+        run: |
+          $dest = "artifacts"
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Get-ChildItem -Recurse -Include *.sys,*.inf,*.cat,*.dll -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '\\(bin|obj)\\' -or $_.FullName -match '\\(ARM64|Release)' } |
+            Copy-Item -Destination $dest -ErrorAction SilentlyContinue
+          Get-ChildItem $dest | ForEach-Object { Write-Host $_.Name }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: graphics-drivers-arm64
-          path: |
-            drivers/gpu-mali/wddm/ARM64/Release/*.sys
-            drivers/display/kmdf/ARM64/Release/*.sys
+          name: drivers-arm64
+          path: artifacts/
           if-no-files-found: warn

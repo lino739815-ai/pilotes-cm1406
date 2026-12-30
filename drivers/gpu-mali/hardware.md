@@ -1,63 +1,66 @@
-# gpu-mali — notes matérielles (Mali-G57 MC2, MT8189)
+# GPU — MT8189 / Mali-G57 MC2 (valeurs relevées)
 
-Chaque valeur cite sa source. Les adresses de registres sont celles du
-device tree ChromiumOS ; **elles doivent être confirmées dans le DSDT ACPI
-de la machine** avant la première exécution.
+Identité confirmée par le DTS tarkin (mainline + ChromeOS 6.6) et les patches
+quigon du dépôt postmarketOS-sur-Google-Tarkin-CM1406-MT8189.
 
-## Identification
+## Identité
 
-| Champ | Valeur | Source |
-|---|---|---|
-| GPU | ARM Mali-G57 MC2 (Bifrost, 2 cœurs) | Fiche MediaTek Kompanio 540 (MT8189) |
-| ID produit | `0x9093` | docs GPU du port postmarketOS tarkin |
-| Compatible (DT) | `mediatek,mt8189-mali` | `arm,mali-bifrost.yaml`, série MT8189 |
-| Fréquence | 390–1100 MHz | Fiche MediaTek Kompanio 540 |
-
-## Fenêtre de registres
-
-Le GPU expose une fenêtre de registres mappée en mémoire, décrite par le
-nœud `mediatek,mt8189-mali` du device tree
-(`arch/arm64/boot/dts/mediatek/mt8189.dtsi`, arbre ChromiumOS 6.6). Sous
-Windows, cette fenêtre arrive via les ressources ACPI (`_CRS`) du
-périphérique GPU ; le miniport la mappe avec `MmMapIoSpace` dans
-`DxgkDdiStartDevice`.
-
-Registres Bifrost utilisés (référence : Panfrost,
-`drivers/gpu/drm/panfrost`, et le manuel ARM Mali-G57) :
-
-| Registre | Rôle |
+| Champ | Valeur |
 |---|---|
-| `GPU_PROD_ID` / `GPU_ARCH` | Identification (attendu `0x9093`) |
-| `GPU_COMMAND` | Commandes de contrôle (soft reset, etc.) |
-| `GPU_STATUS` | État du GPU |
-| `GPU_IRQ_MASK` / `GPU_IRQ_STATUS` | Masque et état des interruptions |
-| `JOB_IRQ_MASK` / `JOB_IRQ_STATUS` | Interruptions du Job Manager |
-| `JOB_SLOT` (x4) | Soumission des chaînes de commandes |
-| `JOB_IRQ` | Interruptions de fin de travail |
+| GPU | ARM **Mali-G57 MC2**, 2 coeurs shader, 390–1100 MHz |
+| Architecture | **Valhall "JM"** (Job Manager, pas CSF) — `arm,mali-valhall-jm` |
+| ID produit | **`0x9093`** (registre `GPU_ID`, base `0x13000000`) |
+| Compatible DTS | `mediatek,mt8189-mali` → platform data = mt8188/mt8370 |
+| Quirk MMU | **`GPU_QUIRK_FORCE_AARCH64_PGTABLE`** : tables AArch64 4K |
+| Domaines alim | MFG2 (`core0`) + MFG3 (`core1`), sous MFG1 ; supply `mt6359_vproc1` |
+| Horloge | gate **`CLK_MFG_BG3D`** dans `mfgcfg` `0x13fbf000` (set 0x4 / clr 0x8 / sta 0x0, shift 0), PLL = `MFGPLL` (apmixedsys), mux `CLK_TOP_MFG_REF_SEL` |
 
-## Horloge et alimentation
+## Fenêtres MMIO et IRQ (GIC SPI, level-high)
 
-| Champ | Valeur | Source |
+| Bloc | Adresse | Taille | IRQ |
+|---|---|---|---|
+| GPU (GPU_CONTROL + JS + MMU) | `0x13000000` | 0x4000 | job SPI 271, mmu SPI 270, gpu SPI 269 |
+| mfgcfg | `0x13fbf000` | 0x1000 | — |
+| Protection bus MFG1 (EMI/GALS) | `0x10270000` | 0x1000 | — |
+
+Pièges connus (comments du DTS mainline) :
+- les registres `mfgcfg` sont **dans le domaine MFG1** : les lire domaine
+  éteint = SError/bus error ;
+- la protection de bus MFG1 a une étape EMI dans `emicfg_ao_mem` :
+  sans elle, après suspend le premier accès display/GPU fait un SError.
+
+## Registres Valhall JM (interface panfrost, base GPU_CONTROL)
+
+| Reg | Offset | Rôle |
 |---|---|---|
-| Contrôleur d'horloge | `clk-mt8189-mfg` | Série MT8189 mainline, patch GPU |
-| Gate | `CLK_MFG_BG3D` | idem |
-| Domaine | `mt8189-mfgcfg` | idem |
-| Alimentation | Domaine de puissance MFG du SoC | Device tree MT8189 |
+| `GPU_ID` | 0x0000 | version + produit (`0x9093`) |
+| `GPU_INT_RAWSTAT/CLEAR/MASK/STAT` | 0x0020–0x002c | IRQ GPU (`BIT8` = reset done) |
+| `GPU_CMD` | 0x0030 | `0x01` soft reset, `0x02` hard reset, `0x08` clean+inv caches |
+| `GPU_STATUS` | 0x0034 | état |
+| `GPU_LATEST_FLUSH_ID` | 0x0038 | ID de flush cache |
+| `GPU_FAULT_STATUS/ADDRESS` | 0x003c–0x0044 | dernière faute |
+| `GPU_PWR_KEY` | 0x0050 | clé 0x2968A819 avant OVERRIDE |
+| `GPU_SHADER_PRESENT_LO` | 0x0100 | bitmap coeurs (2 sur MC2) |
+| `GPU_L2_MMU_CONFIG` | 0x0f0c | config L2/MMU |
+| JS (Job Manager) | 0x1800, slot 0x80 | `JS_CONFIG/JS_COMMAND/JS_HEAD_NEXT…` |
+| MMU INT | 0x2000 | fautes MMU |
+| AS (address spaces) | 0x2400, stride 0x100 | `TRANSTAB`, `TRANSCFG`, `COMMAND`, `FAULTSTATUS`… |
 
-Le miniport doit activer l'horloge et le domaine d'alimentation avant de
-toucher aux registres du GPU, et les couper dans `DxgkDdiSetPowerState`
-quand le GPU passe en D3.
+Voir `wddm/mali_hw.h` pour la carte complète encodée côté pilote.
 
-## IOMMU / SMMU
+## MMU interne
 
-Le Mali-G57 accède à la mémoire système via le SMMU du SoC. Les page tables
-GPU sont gérées par le miniport (`DxgkDdiCreateAllocation`) et mappées dans
-l'espace d'adressage du GPU. Référence : `drivers/gpu/drm/panfrost`
-(gestion des pages) et la série `70-smi` du port MT8189.
+- Format **AArch64 4K** imposé (`AS_TRANSCFG_ADRMODE_AARCH64_4K` = 6).
+- INA 48 bits, OUTA 40 bits (physique du SoC).
+- PTW : memattr NC, shareable outer, read-allocate.
+- Le DMA **display n'a pas d'IOMMU** (chemin display en mode physique,
+  buffers contigus) — cf. `drivers/display/hardware.md`.
 
-## Ce qui reste à confirmer sur la machine
+## Ce qui reste à relever sur la machine
 
-- [ ] Adresse de base de la fenêtre de registres (DSDT ACPI).
-- [ ] Ligne d'IRQ du GPU (DSDT ACPI).
-- [ ] Adresses des registres d'horloge/alimentation MFG (DSDT ACPI).
-- [ ] ID ACPI du périphérique GPU pour le `.inf`.
+1. **DSDT ACPI** : `_HID` du nœud GPU (attendu proche de `MTK9093`), fenêtres
+   `_CRS` réellement réservées par l'UEFI, IRQ routées. Outil :
+   `tools/dsdt-dump.ps1`.
+2. Registres **SPM** (domaines MTCMOS) : base à relever (DTS SoC absent du
+   dépôt tarkin).
+3. Fréquence `MFGPLL` réelle et table OPP : mesurable via `MFGPLL` apmixedsys.

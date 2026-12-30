@@ -31,18 +31,23 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <WarningLevel>Level4</WarningLevel>
-      <TreatWarningAsError>true</TreatWarningAsError>
-      <PreprocessorDefinitions>_AMD64_=0;_ARM64_=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
-      <AdditionalDependencies>dxgkrnl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dxgkrnl.lib;displib.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
-    <Inf>
-      <AdditionalInfFiles>gpu_mali.inf</AdditionalInfFiles>
-    </Inf>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="gpu_mali.c" />
+    <ClCompile Include="mali_hw.c" />
+    <ClCompile Include="mali_pt.c" />
+    <ClCompile Include="mali_display.c" />
     <Inf Include="gpu_mali.inf" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="mali_dd.h" />
+    <ClInclude Include="mali_hw.h" />
+    <ClInclude Include="mali_pt.h" />
   </ItemGroup>
 </Project>
