@@ -116,8 +116,13 @@ NTSTATUS EvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT DeviceInit)
 
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attrs, DEVICE_CONTEXT);
     attrs.EvtCleanupCallback = DisplayEvtDeviceCleanup;
-    WdfDeviceInitSetName(DeviceInit, &devName);
-    st = WdfDeviceInitAssignSDDLString(DeviceInit, &sddl, NULL);
+    /* Signatures WDF reelles (wdfdevice.h) : WdfDeviceInitAssignName ne prend
+     * qu'un UNICODE_STRING ; WdfDeviceInitAssignSDDLString n'a PAS de
+     * parametre de type d'objet (contrairement aux vieux stubs). */
+    st = WdfDeviceInitAssignName(DeviceInit, &devName);
+    if (!NT_SUCCESS(st))
+        return st;
+    st = WdfDeviceInitAssignSDDLString(DeviceInit, &sddl);
     if (!NT_SUCCESS(st))
         return st;
 

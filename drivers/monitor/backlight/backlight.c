@@ -113,8 +113,9 @@ NTSTATUS EvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT DeviceInit)
 
     UNREFERENCED_PARAMETER(Driver);
     WDF_OBJECT_ATTRIBUTES_INIT_CONTEXT_TYPE(&attrs, DEVICE_CONTEXT);
-    WdfDeviceInitSetName(DeviceInit, &devName);
-    WdfDeviceInitAssignSDDLString(DeviceInit, &sddl, NULL);
+    /* Signatures WDF reelles (wdfdevice.h) — cf. display.c */
+    WdfDeviceInitAssignName(DeviceInit, &devName);
+    WdfDeviceInitAssignSDDLString(DeviceInit, &sddl);
     WdfDeviceInitSetDeviceType(DeviceInit, FILE_DEVICE_UNKNOWN);
     st = WdfDeviceCreate(&DeviceInit, &attrs, &device);
     if (!NT_SUCCESS(st))

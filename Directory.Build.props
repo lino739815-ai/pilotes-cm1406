@@ -8,4 +8,17 @@
           Condition="Exists('packages\Microsoft.Windows.SDK.CPP.arm64.10.0.28000.3231\build\native\Microsoft.Windows.SDK.cpp.arm64.props') and '$(Platform)' == 'ARM64'"/>
   <Import Project="packages\Microsoft.Windows.SDK.CPP.10.0.28000.3231\build\native\Microsoft.Windows.SDK.cpp.props"
           Condition="Exists('packages\Microsoft.Windows.SDK.CPP.10.0.28000.3231\build\native\Microsoft.Windows.SDK.cpp.props')"/>
+  <!-- Verificateur INF du WDK : la tache ne peut pas charger x86\InfVerif.dll
+       hors de l'environnement VS (HRESULT 0x8007007E) — cf. projets communautaires.
+       On la saute en CI/CLI seulement ; Microsoft reverifie l'INF a la soumission. -->
+  <PropertyGroup Condition="'$(BuildingInsideVisualStudio)' != 'true'">
+    <SkipPackageVerification>true</SkipPackageVerification>
+  </PropertyGroup>
+
+  <!-- ApiValidator : les drivers ARM64 doivent etre Universal, mais l'extracteur
+       x86 (aitstatic.exe) ne sait pas lire un PE ARM64 lors du cross-build sur
+       host x64 (exit 193). Desactive pour ce cas seulement. -->
+  <PropertyGroup Condition="'$(Platform)' == 'ARM64' And '$(PROCESSOR_ARCHITECTURE)' != 'ARM64' And '$(PROCESSOR_ARCHITEW6432)' != 'ARM64'">
+    <ApiValidator_Enable>false</ApiValidator_Enable>
+  </PropertyGroup>
 </Project>
