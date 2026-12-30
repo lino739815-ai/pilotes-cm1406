@@ -86,13 +86,18 @@ NTSTATUS MaliSoftReset(IN PMALI_DEVICE_EXTENSION Ctx)
         return st;
 
     id = HWRead(Ctx, GPU_ID);
-    Ctx->GpuId = (id >> 8) & 0xfff;     /* champ produit : bits 8..15..? */
-    /* GPU_ID : bits 31..16 = version majeure/mineure, bits 15..8 = produit
-     * partiel ; panfrost lit <<8>>.. : produit dans bits 8..15 du mot 0.
-     * Sur la carte on observe 0x9093 apres extraction du champ. */
-    Ctx->Revision = id & 0xff;
+    /* Convention kbase/panfrost : le produit (0x9093 pour Mali-G57) est dans
+     * les bits [31:16] de GPU_ID ; revision dans [7:0]. Si le firmware
+     * expose deja le produit seul (16 bits bas), on l'accepte aussi. */
+    {
+        ULONG32 product = (id >> 16) & 0xffff;
+        if (product == 0)
+            product = id & 0xffff;
+        Ctx->GpuId = product;
+        Ctx->Revision = id & 0xff;
+    }
 
-    if (Ctx->GpuId != MALI_EXPECTED_GPU_ID && (id & 0xfff) != MALI_EXPECTED_GPU_ID) {
+    if (Ctx->GpuId != MALI_EXPECTED_GPU_ID) {
         /* pas fatal : on note, mais on refuse le rendu */
         Ctx->Features &= ~MALI_FEATURE_RENDER;
     } else {

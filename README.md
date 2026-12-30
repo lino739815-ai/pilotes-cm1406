@@ -34,8 +34,19 @@ tools/                dsdt-dump.ps1 (relever le DSDT), sign-driver.ps1
 
 ## ⚠️ État réel (à jour)
 
-Le code est **implémenté mais jamais compilé ni exécuté** (pas de WDK ni de
-machine ici) :
+Le code est **contrôlé syntaxiquement mais jamais compilé au sens WDK ni
+exécuté** (pas de machine ARM64 Windows ici) :
+
+- `tools/check-syntax.sh` fait passer les **6 fichiers C** sous `gcc
+  -Wall -Wextra` contre des stubs d'en-têtes fidèles aux layouts MS réels
+  (`tools/gcc-stubs/`) — 0 erreur, 0 warning. L'audit a déjà corrigé 2 vrais
+  bugs : extraction du champ produit de `GPU_ID` (produit = bits [31:16],
+  pas [15:0]) et type de retour de `DxgkDdiResetDevice` (VOID, pas NTSTATUS) ;
+  toutes les signatures DDI de la table (48 champs) ont été confrontées aux
+  en-têtes de référence (ReactOS + Microsoft Learn).
+- Reste indéterminé jusqu'au premier vrai build WDK : disponibilité exacte
+  des membres selon la version du WDK (vérifiée sur les en-têtes SDK 16299),
+  alignements MSVC vs gcc, et la liaison.
 
 - **Affichage** : le miniport programme le vrai chemin `OVL0→RDMA0→DVO0`
   (routing mmsys + mutex + registres relevés dans le DTS). Le lien eDP et

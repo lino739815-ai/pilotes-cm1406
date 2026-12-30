@@ -62,18 +62,27 @@ typedef struct _MALI_AS {
     KGUARDED_MUTEX      Lock;
 } MALI_AS, *PMALI_AS;
 
-NTSTATUS MaliPtInit(OUT PMALI_AS As);
-VOID     MaliPtCleanup(IN OUT PMALI_AS As);
+NTSTATUS MaliPtInit(OUT PMALI_AS *As);
+VOID     MaliPtCleanup(IN OUT PMALI_AS *As);
 
 /* Mappe une plage physique contigue (deja allouee par le KMD) dans le AS.
  * addrPhys doit etre aligne 4KB ; size multiple de 4KB. */
-NTSTATUS MaliPtMap(IN OUT PMALI_AS As,
+NTSTATUS MaliPtMap(IN PMALI_AS As,
                    IN UINT64 VaBase,
                    IN PHYSICAL_ADDRESS PhysBase,
                    IN SIZE_T Size,
                    IN MALI_PT_MEMATTR Memattr,
                    IN BOOLEAN Writable,
                    IN BOOLEAN Shareable);
+
+/* Mappe un MDL (pages dispersees) page par page dans le AS.
+ * Retourne le VA GPU alloue dans VaOut. */
+NTSTATUS MaliPtMapMdl(IN PMALI_AS As,
+                      IN UINT64 VaBase,
+                      IN PMDL Mdl,
+                      IN MALI_PT_MEMATTR Memattr,
+                      IN BOOLEAN Writable,
+                      IN BOOLEAN Shareable);
 
 /* Applique les tables dans le GPU : AS_TRANSTAB + AS_TRANSCFG + UPDATE. */
 NTSTATUS MaliPtInstall(IN PMALI_AS As,

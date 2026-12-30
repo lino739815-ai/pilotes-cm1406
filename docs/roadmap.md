@@ -4,13 +4,15 @@ Objectif : un affichage accéléré sous Windows 11 ARM64, en deux temps —
 d'abord le framebuffer (le GPU ne sert pas encore), puis l'accélération
 Mali-G57.
 
-> **Réalité (à jour, après implémentation) :** le code du KMD est écrit
-> (table DDI complète, Job Manager Valhall, MMU AArch64 4K, scanout OVL0 avec
-> les vraies valeurs mmsys) mais **jamais compilé ni exécuté**. La pile
-> complète pour du rendu réel reste : compil+sign → DSDT confirmé →
-> framebuffer affiché → port Mesa (UMD D3D) → ICD Vulkan (PanVK, non
-> conforme). Des projets de référence sur d'autres SoC Mali (`D-Ogi/mali-wddm`,
-> `notime2d8/wddm-mali-g52`) montrent l'ampleur de la partie user-mode.
+> **Réalité (à jour, après implémentation + auto-vérification) :** le code du
+> KMD est écrit (table DDI complète, Job Manager Valhall, MMU AArch64 4K,
+> scanout OVL0 avec les vraies valeurs mmsys) et **passe un contrôle
+> syntaxique gcc sans erreur ni warning** (`tools/check-syntax.sh`) ; il
+> n'a jamais été lié par le WDK ni exécuté. La pile complète pour du rendu
+> réel reste : compil+sign → DSDT confirmé → framebuffer affiché → port Mesa
+> (UMD D3D) → ICD Vulkan (PanVK, non conforme). Des projets de référence sur
+> d'autres SoC Mali (`D-Ogi/mali-wddm`, `notime2d8/wddm-mali-g52`) montrent
+> l'ampleur de la partie user-mode.
 
 ## Étape 0 — Squelette (fait)
 
@@ -30,8 +32,10 @@ Mali-G57.
 
 ## Étape 1 — Compilation, signature, DSDT
 
-- [ ] Compiler les 3 pilotes en ARM64 (WDK, VS2022) — **jamais fait** :
-      corriger les erreurs de compilation au premier passage WDK.
+- [ ] Compiler les 3 pilotes en ARM64 (WDK, VS2022) — la **vérification
+      syntaxique** est faite (`tools/check-syntax.sh`, gcc + stubs : 0 erreur,
+      0 warning ; signatures DDI confrontées aux en-têtes de référence) mais
+      le premier passage WDK reste à faire (msvc, liaison, wdf).
 - [ ] Signer avec `tools/sign-driver.ps1`, tester avec test signing.
 - [ ] Relever le DSDT (`tools/dsdt-dump.ps1`) : `_HID` GPU/display/PWM,
       fenêtres `_CRS`, IRQ. Ajuster les `.inf` et les bases MMIO si l'UEFI

@@ -70,3 +70,10 @@ jobs:
           name: drivers-arm64
           path: artifacts/
           if-no-files-found: warn
+
+  syntax-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Controle syntaxique gcc (stubs, sans WDK)
+        run: ./tools/check-syntax.sh
