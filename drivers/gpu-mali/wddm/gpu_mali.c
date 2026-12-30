@@ -23,9 +23,8 @@
 #include "mali_dd.h"
 #include "mali_kmd_contract.h"
 
-/* Version de la table DDI attendue par DxgkInitialize (dispmprt.h reel) :
- * DXGK_DDI_TABLE_VERSION — remplace l'ancien MALI_WDDM_VERSION invente. */
-#define MALI_WDDM_VERSION       DXGK_DDI_TABLE_VERSION
+/* DRIVER_INITIALIZATION_DATA.Version attendu par DxgkInitialize :
+ * DXGKDDI_INTERFACE_VERSION (macro reelle de d3dukmdt.h — recette RosKmd). */
 
 #define MALI_NATIVE_W           1920
 #define MALI_NATIVE_H           1200
@@ -1099,8 +1098,9 @@ NTSTATUS DriverEntry(
     DRIVER_INITIALIZATION_DATA init;
 
     RtlZeroMemory(&init, sizeof(init));
-    init.Size = sizeof(init);
-    init.Version = MALI_WDDM_VERSION;
+    /* DRIVER_INITIALIZATION_DATA reel : pas de champ Size —
+     * Version = DXGKDDI_INTERFACE_VERSION seulement. */
+    init.Version = DXGKDDI_INTERFACE_VERSION;
 
     init.DxgkDdiAddDevice                        = MaliAddDevice;
     init.DxgkDdiStartDevice                      = MaliStartDevice;
