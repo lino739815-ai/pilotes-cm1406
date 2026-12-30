@@ -40,11 +40,12 @@ typedef struct _DXGK_ENUM_PIVOT { D3DDDI_VIDEO_PRESENT_SOURCE_ID VidPnSourceId; 
 
 typedef UINT32 D3DDDI_VIDEO_PRESENT_SOURCE_MODE_ID_2;
 typedef struct _DXGK_VIDPN_PRESENT_PATH { D3DDDI_VIDEO_PRESENT_SOURCE_ID VidPnSourceId; D3DDDI_VIDEO_PRESENT_TARGET_ID VidPnTargetId; } DXGK_VIDPN_PRESENT_PATH, *PD3DKMDT_VIDPN_PRESENT_PATH;
-typedef enum _DXGK_CHILD_DEVICE_TYPE { DeviceChildUnspecified = 0, DisplayChild = 1, VideoOutputChild = 2, OtherChild = 3 } DXGK_CHILD_DEVICE_TYPE;
-typedef enum _DXGK_CHILD_DEVICE_HPD_AWARENESS { HpdAwarenessUninitialized = 0, HpdAwarenessAlwaysConnected = 1, HpdAwarenessNone = 2, HpdAwarenessPolled = 3, HpdAwarenessInterruptible = 4, HpdAwarenessNeverDisconnects = 5 } DXGK_CHILD_DEVICE_HPD_AWARENESS;
+typedef enum _DXGK_CHILD_DEVICE_TYPE { TypeUninitialized = 0, TypeVideoOutput = 1, TypeOther = 2, TypeIntegratedDisplay = 3 } DXGK_CHILD_DEVICE_TYPE;
+typedef enum _DXGK_CHILD_DEVICE_HPD_AWARENESS { HpdAwarenessUninitialized = 0, HpdAwarenessAlwaysConnected = 1, HpdAwarenessNone = 2, HpdAwarenessPolled = 3, HpdAwarenessInterruptible = 4 } DXGK_CHILD_DEVICE_HPD_AWARENESS;
 typedef enum _DXGK_CHILD_STATUS_TYPE { StatusUninitialized = 0, StatusConnection = 1, StatusRotation = 2 } DXGK_CHILD_STATUS_TYPE;
 typedef struct _DXGK_CHILD_STATUS { DXGK_CHILD_STATUS_TYPE Type; ULONG ChildUid; union { struct { BOOLEAN Connected; } HotPlug; struct { UCHAR Angle; } Rotation; }; } DXGK_CHILD_STATUS, *PDXGK_CHILD_STATUS;
-typedef struct _DXGK_VIDEO_OUTPUT_CAPABILITIES { D3DKMDT_VIDEO_OUTPUT_TECHNOLOGY InterfaceTechnology; ULONG InterfaceNonVolatileUid; ULONG AssociatedMonitorUid; } DXGK_VIDEO_OUTPUT_CAPABILITIES;
+typedef enum _D3DKMDT_MONITOR_ORIENTATION_AWARENESS { D3DKMDT_MOA_UNINITIALIZED = 0, D3DKMDT_MOA_NONE = 1, D3DKMDT_MOA_POLLED = 2, D3DKMDT_MOA_INTERRUPTIBLE = 3 } D3DKMDT_MONITOR_ORIENTATION_AWARENESS;
+typedef struct _DXGK_VIDEO_OUTPUT_CAPABILITIES { D3DKMDT_VIDEO_OUTPUT_TECHNOLOGY InterfaceTechnology; D3DKMDT_MONITOR_ORIENTATION_AWARENESS MonitorOrientationAwareness; BOOLEAN SupportsSdtvModes; } DXGK_VIDEO_OUTPUT_CAPABILITIES;
 typedef struct _DXGK_CHILD_CAPABILITIES { DXGK_CHILD_DEVICE_HPD_AWARENESS HpdAwareness; union { DXGK_VIDEO_OUTPUT_CAPABILITIES VideoOutput; struct { UINT MustBeZero; } Other; } Type; } DXGK_CHILD_CAPABILITIES, *PDXGK_CHILD_CAPABILITIES;
 typedef struct _DXGK_CHILD_DESCRIPTOR { DXGK_CHILD_DEVICE_TYPE ChildDeviceType; DXGK_CHILD_CAPABILITIES ChildCapabilities; ULONG AcpiUid; ULONG ChildUid; } DXGK_CHILD_DESCRIPTOR, *PDXGK_CHILD_DESCRIPTOR;
 typedef struct _DXGK_DEVICE_DESCRIPTOR { ULONG DescriptorOffset; ULONG DescriptorLength; PVOID DescriptorBuffer; } DXGK_DEVICE_DESCRIPTOR, *PDXGK_DEVICE_DESCRIPTOR;

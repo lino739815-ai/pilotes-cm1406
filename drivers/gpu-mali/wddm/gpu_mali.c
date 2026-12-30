@@ -247,11 +247,18 @@ NTSTATUS NTAPI MaliQueryChildRelations(
     UNREFERENCED_PARAMETER(MiniportDeviceContext);
     UNREFERENCED_PARAMETER(ChildRelationsSize);
     RtlZeroMemory(ChildRelations, sizeof(DXGK_CHILD_DESCRIPTOR));
-    ChildRelations[0].ChildDeviceType = DisplayChild;
-    ChildRelations[0].ChildCapabilities.HpdAwareness = HpdAwarenessNeverDisconnects;
+    /* En-tetes reels : DXGK_CHILD_DEVICE_TYPE = { TypeUninitialized,
+     * TypeVideoOutput, TypeOther, TypeIntegratedDisplay } ; HPD =
+     * { Uninitialized, AlwaysConnected, None, Polled, Interruptible } ;
+     * DXGK_VIDEO_OUTPUT_CAPABILITIES = { InterfaceTechnology,
+     * MonitorOrientationAwareness, SupportsSdtvModes } (pas d'Uid). */
+    ChildRelations[0].ChildDeviceType = TypeVideoOutput;
+    ChildRelations[0].ChildCapabilities.HpdAwareness = HpdAwarenessAlwaysConnected;
     ChildRelations[0].ChildCapabilities.Type.VideoOutput.InterfaceTechnology =
         D3DKMDT_VOT_INTERNAL;
-    ChildRelations[0].ChildCapabilities.Type.VideoOutput.InterfaceNonVolatileUid = 1;
+    ChildRelations[0].ChildCapabilities.Type.VideoOutput.MonitorOrientationAwareness =
+        D3DKMDT_MOA_NONE;               /* panel eDP : orientation fixe */
+    ChildRelations[0].ChildCapabilities.Type.VideoOutput.SupportsSdtvModes = FALSE;
     return STATUS_SUCCESS;
 }
 
