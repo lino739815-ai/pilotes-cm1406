@@ -4,6 +4,16 @@ Objectif : un affichage accéléré sous Windows 11 ARM64, en deux temps —
 d'abord le framebuffer (le GPU ne sert pas encore), puis l'accélération
 Mali-G57.
 
+> **Réalité :** ce dépôt est au stade squelette. Il ne fournit **ni** pilote
+> fonctionnel, **ni** accélération 3D, **ni** Vulkan. La pile complète pour
+> du Vulkan sous Windows sur un Mali est : firmware/platforme ( ACPI,
+> horloges, alimentation, MTCMOS ) → **KMD** WDDM complet → **UMD** D3D →
+> **ICD Vulkan** (port de Mesa PanVK ; non conforme, expérimental). Des
+> projets de référence sur d'autres SoC Mali (Mali-G52 / RK3562, RK3576)
+> montrent l'ampleur du travail : `D-Ogi/mali-wddm` (Magi) et
+> `notime2d8/wddm-mali-g52`. Rien de tel n'existe aujourd'hui pour le
+> MT8189 / Mali-G57.
+
 ## Étape 0 — Squelette (fait)
 
 - [x] Dépôt vidé, reparti de zéro, recentré sur le graphique.

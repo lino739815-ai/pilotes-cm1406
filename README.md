@@ -7,6 +7,24 @@ accélération GPU et affichage.
 > On repart de zéro. Ce dépôt ne contient **que** les pilotes graphiques.
 > Tout le reste (eMMC, USB, audio, réseau…) est hors sujet ici.
 
+## ⚠️ État réel : rien ne fonctionne encore
+
+Ce dépôt contient des **squelettes non compilés**, pas un pilote utilisable :
+
+- **Aucun affichage** : les Hardware ID des `.inf` sont des placeholders, les
+  adresses de registres ne sont pas confirmées dans le DSDT, le pipeline
+  DDP/eDP n'est pas programmé.
+- **Aucune accélération GPU** : les `DxgkDdi*` de rendu (allocations, mémoire,
+  contextes, soumission de commandes, interruptions, SMMU) ne sont pas
+  implémentés ; `DxgkInitialize` échouerait sur les DDIs manquants.
+- **Aucun Vulkan** : sous Windows, Vulkan nécessite un **ICD** (user-mode)
+  en plus du KMD et du UMD D3D. Aucun ICD n'existe ici, et il n'existe pas
+  d'ICD Vulkan Arm officiel pour le Mali-G57 sur ce SoC sous Windows. Le
+  chemin réaliste est un port de **Mesa PanVK** (non conforme), comme dans
+  les projets `wddm-mali` / `wddm-mali-g52` sur d'autres SoC Mali.
+
+Voir `docs/roadmap.md` pour la chaîne complète à implémenter.
+
 ## Matériel graphique du CM1406
 
 | Bloc | Matériel | Rôle |
