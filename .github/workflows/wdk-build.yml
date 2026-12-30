@@ -67,35 +67,35 @@ jobs:
           foreach ($p in $projects) {
             $name = [IO.Path]::GetFileNameWithoutExtension($p)
             Write-Host "===== Build $name ====="
+            $console = "logs\$name.console.log"
             & msbuild $p /p:Configuration=Release /p:Platform=ARM64 /m "/p:SignMode=Off" "/flp:logfile=logs\$name.log;verbosity=normal" "/bl:logs\$name.binlog" 2>&1 |
-              ForEach-Object { $_.ToString() } | Write-Host
+              ForEach-Object { $_.ToString() } | Tee-Object -FilePath $console | Write-Host
             if ($LASTEXITCODE -ne 0) {
               $failed++
               Write-Host "===== $name : ECHEC, extraction des erreurs ====="
-              $log = "logs\$name.log"
+              $logs = @("logs\$name.log", $console) | Where-Object { Test-Path $_ }
               $errs = @()
-              if (Test-Path $log) {
-                # 1) erreurs formatees MSBuild/compilateur (error C2099 / error MSB4062 / error LNK...)
-                $errs = Select-String -Path $log -Pattern ":\s+error\s" -ErrorAction SilentlyContinue |
-                        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 12
-                # 2) warnings (dont ceux traites en erreur via C2220) : le warning sous-jacent
-                $warns = Select-String -Path $log -Pattern ":\s+warning\s+[A-Z]+\d+" -ErrorAction SilentlyContinue |
-                         ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 8
-                foreach ($w in $warns) {
-                  Write-Output "::warning::[$name] $w"
-                  Add-Content $env:GITHUB_STEP_SUMMARY "- **$name** (warning) : ``$w``"
-                }
-                # 3) fallback : tout ce qui mentionne error (MSBuild peut reformater)
+              $warns = @()
+              foreach ($lg in $logs) {
                 if (-not $errs) {
-                  $errs = Select-String -Path $log -Pattern "error" -ErrorAction SilentlyContinue |
-                          ForEach-Object { $_.Line.Trim() } | Where-Object { $_ } | Select-Object -Unique -First 12
+                  $errs = Select-String -Path $lg -Pattern '(error|fatal error)\s+[A-Z]+\d+' -ErrorAction SilentlyContinue |
+                          ForEach-Object { ($_.Line.Trim() -replace '^\d+>', '') } | Select-Object -Unique -First 12
                 }
-                # 4) dernier recours : la fin du log
-                if (-not $errs) {
-                  $errs = Get-Content $log -Tail 15 | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+                if (-not $warns) {
+                  $warns = Select-String -Path $lg -Pattern 'warning\s+[A-Z]+\d+' -ErrorAction SilentlyContinue |
+                           ForEach-Object { ($_.Line.Trim() -replace '^\d+>', '') } | Select-Object -Unique -First 6
                 }
-              } else {
-                $errs = @("fichier log absent : $log")
+              }
+              foreach ($wn in $warns) { Write-Output "::warning::[$name] $wn" }
+              if (-not $errs) {
+                # pas de diagnostic structure : la vraie cause est peut-etre un crash
+                # d'outil -> on remonte la queue du log console.
+                $tail = @()
+                if ($logs) {
+                  $tail = Get-Content $logs[-1] -Tail 25 -ErrorAction SilentlyContinue |
+                          ForEach-Object { ($_.Trim() -replace '^\d+>', '') } | Where-Object { $_ } | Select-Object -Last 15
+                }
+                if ($tail) { $errs = @("pas de diagnostic 'error Cx/LNKx/MSBx' — queue du log :") + $tail }
               }
               foreach ($e in $errs) {
                 Write-Output "::error::[$name] $e"

@@ -104,6 +104,7 @@ static VOID DisplayEvtDeviceCleanup(_In_ WDFOBJECT Object)
 
 NTSTATUS EvtDeviceAdd(_In_ WDFDRIVER Driver, _Inout_ PWDFDEVICE_INIT DeviceInit)
 {
+    UNREFERENCED_PARAMETER(Driver);
     WDF_OBJECT_ATTRIBUTES attrs;
     WDF_FILEOBJECT_CONFIG fileCfg;
     WDF_IO_QUEUE_CONFIG queueCfg;
