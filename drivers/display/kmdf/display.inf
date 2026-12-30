@@ -1,0 +1,46 @@
+;
+; display.inf — Pilote KMDF du contrôleur d'affichage MT8189 (DDP/eDP)
+; ASUS Chromebook CM1406 / Google tarkin
+;
+; Classe « System » volontairement : ce pilote est le banc de validation du
+; contrôleur d'affichage. L'affichage du bureau Windows est fourni ensuite
+; par le miniport WDDM (drivers/gpu-mali/wddm) qui l'intègre.
+;
+; ATTENTION : le Hardware ID est un PLACEHOLDER, à remplacer par l'ID ACPI
+; (_HID/_CID) du nœud DDP relevé dans le DSDT de la machine.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = System
+ClassGuid   = {4d36e97d-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+DriverVer   = 12/30/2026,0.1.0.0
+CatalogFile = display.cat
+PnpLockdown = 1
+
+[Manufacturer]
+%ProviderName% = DisplayDevices, NTarm64
+
+[DisplayDevices.NTarm64]
+%Display.DeviceDesc% = MT8189_DDP, ACPI\VEN_MTK&DEV_DDP0
+
+[MT8189_DDP]
+CopyFiles   = Display_DriverFiles
+
+[Display_DriverFiles]
+display.sys
+
+[DestinationDirs]
+Display_DriverFiles = 12, Drivers
+
+[SourceDisksNames]
+1 = %DiskName%,, ""
+
+[SourceDisksFiles]
+display.sys = 1,
+
+[Strings]
+ProviderName       = "pilotes-cm1406"
+Display.DeviceDesc = "MediaTek MT8189 Display Data Path (DDP)"
+DiskName           = "CM1406 Graphics Driver Disk"
