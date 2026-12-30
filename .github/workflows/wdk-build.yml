@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Restaurer les packages WDK/SDK NuGet officiels (10.0.28000.3231, VS2022)
+      - name: Restaurer les packages WDK/SDK NuGet officiels (10.0.28000.3231, VS2026)
         shell: pwsh
         run: nuget restore .\packages.config -PackagesDirectory .\packages\
 
@@ -33,6 +33,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path logs | Out-Null
+
+          # Les outils WDK host (stampinf, inf2cat, signtool) ne sont pas sur le
+          # PATH par defaut avec les packages NuGet : localisation + prepend PATH.
+          $tools = Get-ChildItem packages -Recurse -Include stampinf.exe,inf2cat.exe,signtool.exe -ErrorAction SilentlyContinue
+          foreach ($t in $tools) { $env:PATH = "$($t.DirectoryName);$env:PATH" }
+          Write-Host "Outils WDK localises :"
+          $tools | ForEach-Object { Write-Host $_.FullName }
+
           $projects = @(
             "drivers\gpu-mali\wddm\gpu_mali.vcxproj",
             "drivers\display\kmdf\display.vcxproj",
@@ -42,7 +50,7 @@ jobs:
           foreach ($p in $projects) {
             $name = [IO.Path]::GetFileNameWithoutExtension($p)
             Write-Host "===== Build $name ====="
-            & msbuild $p /p:Configuration=Release /p:Platform=ARM64 /m "/flp:logfile=logs\$name.log;verbosity=normal" "/bl:logs\$name.binlog" 2>&1 |
+            & msbuild $p /p:Configuration=Release /p:Platform=ARM64 /m "/p:SignMode=Off" "/flp:logfile=logs\$name.log;verbosity=normal" "/bl:logs\$name.binlog" 2>&1 |
               ForEach-Object { $_.ToString() } | Write-Host
             if ($LASTEXITCODE -ne 0) {
               $failed++
