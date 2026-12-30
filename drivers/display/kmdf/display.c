@@ -10,6 +10,9 @@
 
 #include <ntddk.h>
 #include <wdf.h>
+/* INITGUID : display.h fait un DEFINE_GUID qui, sans ce define, ne declare
+ * qu'un extern (LNK2001 GUID_DEVINTERFACE_CM1406_DISPLAY). */
+#include <initguid.h>
 #include "display.h"
 #include "disp_hw.h"
 

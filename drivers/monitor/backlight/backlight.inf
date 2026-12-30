@@ -1,5 +1,5 @@
 ;
-; backlight.inf — Backlight eDP du CM1406 (MT8189 disp_pwm0)
+; backlight.inf - Backlight eDP du CM1406 (MT8189 disp_pwm0)
 ;
 ; Le PWM est expose au ACPI selon le DSDT (relever avec tools/dsdt-dump.ps1 :
 ; chercher "PWM", "Backlight", _CRS de 0x1100e000). Les GPIO 13 (enable) et

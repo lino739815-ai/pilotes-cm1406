@@ -1,13 +1,13 @@
 ;
-; display.inf — Pilote KMDF du contrôleur d'affichage MT8189 (DDP/eDP)
+; display.inf - Pilote KMDF du controleur d'affichage MT8189 (DDP/eDP)
 ; ASUS Chromebook CM1406 / Google tarkin
 ;
-; Classe « System » volontairement : ce pilote est le banc de validation du
-; contrôleur d'affichage. L'affichage du bureau Windows est fourni ensuite
-; par le miniport WDDM (drivers/gpu-mali/wddm) qui l'intègre.
+; Classe " System " volontairement : ce pilote est le banc de validation du
+; controleur d'affichage. L'affichage du bureau Windows est fourni ensuite
+; par le miniport WDDM (drivers/gpu-mali/wddm) qui l'integre.
 ;
-; ATTENTION : le Hardware ID est un PLACEHOLDER, à remplacer par l'ID ACPI
-; (_HID/_CID) du nœud DDP relevé dans le DSDT de la machine.
+; ATTENTION : le Hardware ID est un PLACEHOLDER, a remplacer par l'ID ACPI
+; (_HID/_CID) du noeud DDP releve dans le DSDT de la machine.
 ;
 
 [Version]

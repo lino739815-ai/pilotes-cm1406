@@ -1,10 +1,10 @@
 ;
-; gpu_mali.inf — Miniport WDDM pour ARM Mali-G57 MC2 (MT8189)
+; gpu_mali.inf - Miniport WDDM pour ARM Mali-G57 MC2 (MT8189)
 ; ASUS Chromebook CM1406 / Google tarkin
 ;
 ; Hardware ID : le GPU du tarkin est declare au DTS "mediatek,mt8189-mali"
 ; (ID produit 0x9093). Sous Windows/UEFI, l'ID depend du DSDT : relever
-; le nœud avec tools/dsdt-dump.ps1 (recherche "MTK9093", "_HID") et
+; le noeud avec tools/dsdt-dump.ps1 (recherche "MTK9093", "_HID") et
 ; ajuster la ligne ci-dessous si necessaire.
 ;
 
