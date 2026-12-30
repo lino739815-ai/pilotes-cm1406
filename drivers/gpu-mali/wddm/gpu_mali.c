@@ -775,9 +775,9 @@ NTSTATUS NTAPI MaliRecommendFunctionalVidPn(
         if (!NT_SUCCESS(st))
             return st;
         st = topo->pfnGetNumPaths(hTopology, NULL);
-        if (st == STATUS_GRAPHICS_VIDPNTOPOLOGY_NOT_SUPPORTED) {
+        if (st == STATUS_GRAPHICS_VIDPN_TOPOLOGY_NOT_SUPPORTED) {
             /* topologie vide : cree le chemin source0 -> cible0 */
-            DXGK_VIDPN_PRESENT_PATH *path = NULL;
+            D3DKMDT_VIDPN_PRESENT_PATH *path = NULL;
             st = topo->pfnCreateNewPathInfo(hTopology, &path);
             if (!NT_SUCCESS(st))
                 return st;
