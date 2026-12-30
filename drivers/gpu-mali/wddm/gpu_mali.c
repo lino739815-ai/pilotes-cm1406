@@ -341,17 +341,19 @@ NTSTATUS NTAPI MaliQueryAdapterInfo(
         caps->HighestAcceptableAddress.QuadPart = ~0LL;
         caps->MaxPointerWidth = 64;
         caps->MaxPointerHeight = 64;
-        caps->PointerCaps.ColorCursor = TRUE;
+        /* Membres reels : POINTERFLAGS{Monochrome,Color,MaskedColor} ;
+         * VIDMMCAPS WDDM2.1 = {OutOfOrderLock, DedicatedPagingEngine,
+         * PagingEngineCanSwizzle, SectionBackedPrimary, CrossAdapterResource,
+         * VirtualAddressingSupported, GpuMmuSupported, IoMmuSupported, ...}
+         * (PagingRequired/ZeroBits/LayoutChange n'existent pas). */
+        caps->PointerCaps.Color = TRUE;
         caps->PointerCaps.Monochrome = TRUE;
         caps->InterruptMessageNumber = 1;
         caps->MaxQueuedFlipOnVSync = 1;
         caps->FlipCaps.FlipOnVSyncWithNoWait = TRUE;
         caps->SchedulingCaps.MultiEngineAware = TRUE;
-        caps->MemoryManagementCaps.PagingRequired = FALSE;
-        caps->MemoryManagementCaps.ZeroBitsForVidMm = 0;
-        caps->MemoryManagementCaps.LayoutChange = FALSE;
-        caps->MemoryManagementCaps.PreparationRequired = FALSE;
-        caps->MemoryManagementCaps.NoAccessSupport = FALSE;
+        caps->MemoryManagementCaps.OutOfOrderLock = TRUE;
+        caps->MemoryManagementCaps.VirtualAddressingSupported = TRUE;
         caps->GpuEngineTopology.NbAsymetricProcessingNodes = 1;
         caps->WDDMVersion = DXGKDDI_WDDMv2_1;
         caps->SupportNonVGA = TRUE;
@@ -580,8 +582,8 @@ NTSTATUS NTAPI MaliBuildPagingBuffer(
 
     case DXGK_OPERATION_FILL:
         /* remplissage CPU direct (segment 1 = systeme contigue) */
-        if (pBuildPagingBuffer->Fill.Dst.SegmentId == 1) {
-            UINT64 off = (UINT64)(pBuildPagingBuffer->Fill.Dst.SegmentAddress.QuadPart
+        if (pBuildPagingBuffer->Fill.Destination.SegmentId == 1) {
+            UINT64 off = (UINT64)(pBuildPagingBuffer->Fill.Destination.SegmentAddress.QuadPart
                                   - ctx->VramPhys.QuadPart);
             if (off + pBuildPagingBuffer->Fill.FillSize <= ctx->VramSize) {
                 ULONG pattern = pBuildPagingBuffer->Fill.FillPattern;
@@ -634,8 +636,10 @@ NTSTATUS NTAPI MaliQueryCurrentFence(
     _Inout_ PDXGKARG_QUERYCURRENTFENCE pCurrentFence)
 {
     PMALI_DEVICE_EXTENSION ctx = (PMALI_DEVICE_EXTENSION)hAdapter;
-    pCurrentFence->CurrentFenceId =
-        (UINT64)InterlockedOr64((volatile LONG64 *)&ctx->LastCompletedFence, 0);
+    /* DXGKARG_QUERYCURRENTFENCE reel : CurrentFence (UINT), NodeOrdinal,
+     * EngineOrdinal — pas CurrentFenceId. */
+    pCurrentFence->CurrentFence =
+        (UINT)InterlockedOr64((volatile LONG64 *)&ctx->LastCompletedFence, 0);
     return STATUS_SUCCESS;
 }
 
@@ -645,8 +649,10 @@ NTSTATUS NTAPI MaliCreateContext(
 {
     UNREFERENCED_PARAMETER(hDevice);
     RtlZeroMemory(&pCreateContext->ContextInfo, sizeof(DXGK_CONTEXTINFO));
-    pCreateContext->ContextInfo.Flags.NoPatchingRequired = TRUE;
-    pCreateContext->ContextInfo.Flags.DriverManagesResidency = TRUE;
+    /* DXGK_CONTEXTINFO reel : pas de champ Flags — les bits sont dans
+     * DXGK_CONTEXTINFO_CAPS Caps (WDDM2.0+). */
+    pCreateContext->ContextInfo.Caps.NoPatchingRequired = TRUE;
+    pCreateContext->ContextInfo.Caps.DriverManagesResidency = TRUE;
     pCreateContext->ContextInfo.DmaBufferSize = MALI_DMA_BUFFER_SIZE;
     pCreateContext->ContextInfo.DmaBufferSegmentSet = 0x1;  /* segment 1 */
     pCreateContext->ContextInfo.DmaBufferPrivateDataSize = 64;
