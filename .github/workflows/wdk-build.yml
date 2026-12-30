@@ -72,9 +72,31 @@ jobs:
             if ($LASTEXITCODE -ne 0) {
               $failed++
               Write-Host "===== $name : ECHEC, extraction des erreurs ====="
-              $errs = Select-String -Path "logs\$name.log" -Pattern ":\s+error\s" -ErrorAction SilentlyContinue |
-                      ForEach-Object { $_.Line.Trim() } |
-                      Select-Object -Unique -First 12
+              $log = "logs\$name.log"
+              $errs = @()
+              if (Test-Path $log) {
+                # 1) erreurs formatees MSBuild/compilateur (error C2099 / error MSB4062 / error LNK...)
+                $errs = Select-String -Path $log -Pattern ":\s+error\s" -ErrorAction SilentlyContinue |
+                        ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 12
+                # 2) warnings (dont ceux traites en erreur via C2220) : le warning sous-jacent
+                $warns = Select-String -Path $log -Pattern ":\s+warning\s+[A-Z]+\d+" -ErrorAction SilentlyContinue |
+                         ForEach-Object { $_.Line.Trim() } | Select-Object -Unique -First 8
+                foreach ($w in $warns) {
+                  Write-Output "::warning::[$name] $w"
+                  Add-Content $env:GITHUB_STEP_SUMMARY "- **$name** (warning) : ``$w``"
+                }
+                # 3) fallback : tout ce qui mentionne error (MSBuild peut reformater)
+                if (-not $errs) {
+                  $errs = Select-String -Path $log -Pattern "error" -ErrorAction SilentlyContinue |
+                          ForEach-Object { $_.Line.Trim() } | Where-Object { $_ } | Select-Object -Unique -First 12
+                }
+                # 4) dernier recours : la fin du log
+                if (-not $errs) {
+                  $errs = Get-Content $log -Tail 15 | ForEach-Object { $_.Trim() } | Where-Object { $_ }
+                }
+              } else {
+                $errs = @("fichier log absent : $log")
+              }
               foreach ($e in $errs) {
                 Write-Output "::error::[$name] $e"
                 Add-Content $env:GITHUB_STEP_SUMMARY "- **$name** : ``$e``"
